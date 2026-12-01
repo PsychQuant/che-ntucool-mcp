@@ -4,7 +4,7 @@ import CheNtucoolCore
 
 /// NTU COOL (Canvas LMS) MCP Server — queries and human-confirmed writes against
 /// the Canvas API
-/// deployed at `cool.ntu.edu.tw`. See PsychQuant/ntu-claude-plugins#17 for the
+/// deployed at `cool.ntu.edu.tw`. See PsychQuantAdmin/ntu-claude-plugins#17 for the
 /// verification that established this is safe/possible, and #18 for the tracking
 /// issue this project implements.
 class NtucoolMCPServer {

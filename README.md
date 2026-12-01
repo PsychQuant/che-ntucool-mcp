@@ -2,7 +2,7 @@
 
 Command-line client **and** MCP server for **NTU COOL**, National Taiwan University's Canvas LMS
 deployment (`cool.ntu.edu.tw`). Confirmed via live verification
-([PsychQuant/ntu-claude-plugins#17](https://github.com/PsychQuant/ntu-claude-plugins/issues/17))
+([PsychQuantAdmin/ntu-claude-plugins#17](https://github.com/PsychQuantAdmin/ntu-claude-plugins/issues/17))
 that NTU COOL is a customized Canvas deployment with a fully open standard
 Canvas REST API — every endpoint this server calls was curl-tested against a
 real course before any code was written.

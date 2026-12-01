@@ -2,7 +2,7 @@ import Foundation
 
 /// Thin REST client for the Canvas LMS API as deployed at NTU COOL
 /// (`https://cool.ntu.edu.tw`). NTU COOL is a customized Canvas deployment — see
-/// PsychQuant/ntu-claude-plugins#17 for the verification that confirmed this
+/// PsychQuantAdmin/ntu-claude-plugins#17 for the verification that confirmed this
 /// (login URL structure, `ntu-cool/canvas-rce-api` fork, and a live curl probe
 /// against `/api/v1/courses` returning real course data).
 ///
