@@ -1,7 +1,8 @@
 #!/bin/bash
 # Shared by bin/che-ntucool-mcp-wrapper.sh (MCP server) and bin/che-ntucool (CLI):
 # make sure ~/bin/$BINARY_NAME exists and matches the plugin's binary_version,
-# downloading it from the GitHub release when it does not.
+# downloading it from the GitHub release when it does not. The download is
+# installed only if it matches the <asset>.sha256 published with it (#2).
 #
 # Lives outside bin/ on purpose: every file in a plugin's bin/ is put on the
 # Bash tool's PATH, and this is not a command.
@@ -68,18 +69,36 @@ if $NEED_DOWNLOAD; then
             exit 1
         fi
     else
-        if curl -sL --max-time 300 "$URL" -o "${BINARY}.tmp" 2>/dev/null; then
+        # scripts/release.sh uploads <asset>.sha256 (the bare hex digest) next to
+        # each binary. Nothing is installed unless the download matches it (#2):
+        # a missing checksum, a mismatch, or no way to compute one all refuse.
+        FAILURE=""
+        if ! curl -sL --max-time 300 "$URL" -o "${BINARY}.tmp" 2>/dev/null; then
+            FAILURE="download failed"
+        else
+            EXPECTED_SHA=$(curl -sL --max-time 30 "${URL}.sha256" 2>/dev/null \
+                | grep -oE '^[0-9a-fA-F]{64}' | head -1 | tr 'A-F' 'a-f')
+            if [[ -z "$EXPECTED_SHA" ]]; then
+                FAILURE="no published SHA-256 at ${URL}.sha256"
+            elif ! ACTUAL_SHA=$(shasum -a 256 < "${BINARY}.tmp" 2>/dev/null) || [[ -z "$ACTUAL_SHA" ]]; then
+                FAILURE="could not compute the SHA-256 of the download (shasum failed)"
+            elif [[ "${ACTUAL_SHA%% *}" != "$EXPECTED_SHA" ]]; then
+                FAILURE="download does not match its published SHA-256 (expected $EXPECTED_SHA, got ${ACTUAL_SHA%% *})"
+            fi
+        fi
+
+        if [[ -z "$FAILURE" ]]; then
             chmod +x "${BINARY}.tmp"
             mv "${BINARY}.tmp" "$BINARY"
             ACTUAL_VERSION=$(echo "$URL" | sed -nE 's|.*/releases/download/v?([^/]+)/.*|\1|p')
             echo "${ACTUAL_VERSION:-${DESIRED_VERSION:-unknown}}" > "$VERSION_FILE"
-            echo "$BINARY_NAME: installed v${ACTUAL_VERSION:-${DESIRED_VERSION:-latest}}" >&2
+            echo "$BINARY_NAME: installed v${ACTUAL_VERSION:-${DESIRED_VERSION:-latest}} (SHA-256 verified)" >&2
         else
             rm -f "${BINARY}.tmp" 2>/dev/null
             if [[ -x "$BINARY" ]]; then
-                echo "$BINARY_NAME: WARNING — download failed, keeping existing binary" >&2
+                echo "$BINARY_NAME: WARNING — $FAILURE, keeping existing binary" >&2
             else
-                echo "$BINARY_NAME: ERROR — download failed" >&2
+                echo "$BINARY_NAME: ERROR — $FAILURE. Install manually: https://github.com/$REPO/releases" >&2
                 exit 1
             fi
         fi

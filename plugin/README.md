@@ -15,6 +15,9 @@ Both wrappers (`bin/che-ntucool`, `bin/che-ntucool-mcp-wrapper.sh`, sharing
 `lib/ensure-binary.sh`) auto-download their binary from
 this repo's GitHub Releases on first use, and re-downloads when the plugin's
 `binary_version` moves ahead of what's installed.
+A download is installed only if it matches the `<asset>.sha256` published
+with the release; otherwise the existing binary is kept (or, with none, the
+wrapper exits 1).
 
 ## Setup
 

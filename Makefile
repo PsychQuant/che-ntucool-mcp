@@ -1,13 +1,17 @@
 BINARY_NAME := CheNtucoolMCP
 ENTITLEMENTS := Sources/CheNtucoolMCP/Entitlements.plist
 
-.PHONY: build test clean verify-developer-id install install-signed release-signed
+.PHONY: build test test-plugin clean verify-developer-id install install-signed release-signed
 
 build:
 	swift build
 
 test:
 	swift test
+
+# Plugin wrapper download/verification (lib/ensure-binary.sh), no network.
+test-plugin:
+	bash scripts/test-ensure-binary.sh
 
 clean:
 	swift package clean

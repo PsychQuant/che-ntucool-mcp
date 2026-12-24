@@ -1,5 +1,14 @@
 # Changelog
 
+## [Unreleased]
+
+### Fixed
+- `plugin/lib/ensure-binary.sh` (both wrappers) now checks a downloaded binary
+  against the `<asset>.sha256` that `scripts/release.sh` publishes next to it,
+  before replacing anything. A mismatch, a missing checksum, or a failed
+  `shasum` keeps the existing binary, or exits 1 when there is none (#2).
+  Test: `make test-plugin` (`scripts/test-ensure-binary.sh`).
+
 ## [0.3.0] - 2026-09-24
 
 The plugin is now **che-ntucool**: a command-line client alongside the MCP
