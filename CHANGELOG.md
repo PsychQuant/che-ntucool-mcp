@@ -24,10 +24,11 @@
 
 ### Tests
 
-- `module publish`, `quiz update-question` and `assignment set`, which had no
-  automated test in 0.3.0, have them now: what is sent, when a confirmation is
-  needed, and that nothing is sent when it is refused (#19). There is still no
-  record of a run of these three against the real NTU COOL.
+- The functions behind `module publish`, `quiz update-question` and
+  `assignment set`, which had no automated test in 0.3.0, have them now: what
+  is sent, when a confirmation is needed, and that nothing is sent when it is
+  refused (#19). How the command-line options reach them is still not tested,
+  and there is no record of a run of these three against the real NTU COOL.
 
 ## [0.3.0] - 2026-12-25
 
