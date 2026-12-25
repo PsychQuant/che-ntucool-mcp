@@ -117,16 +117,26 @@ echo "$RELEASE_NOTES" | head -5 | sed 's/^/    /'
 # ---- Build universal binary ---------------------------------------------------
 
 info "Building release binary (universal: arm64 + x86_64)..."
-swift build -c release --arch arm64
-swift build -c release --arch x86_64
+# Each architecture is copied out before the next one is built: with SwiftPM's
+# Swift Build system (the default in Swift 6.4.4) both write to one folder, and
+# the second replaces the first. SwiftPM is asked where that folder is.
+THIN_DIR="$DIST_DIR/thin"
+rm -rf "$THIN_DIR"
+for arch in arm64 x86_64; do
+    swift build -c release --arch "$arch"
+    BIN_DIR="$(swift build -c release --arch "$arch" --show-bin-path)"
+    mkdir -p "$THIN_DIR/$arch"
+    for name in "$BINARY_NAME" "$CLI_NAME"; do
+        [[ -f "$BIN_DIR/$name" ]] || die "no $name in $BIN_DIR after building $arch"
+        [[ " $(lipo -archs "$BIN_DIR/$name") " == *" $arch "* ]] || die "$BIN_DIR/$name is not $arch"
+        cp "$BIN_DIR/$name" "$THIN_DIR/$arch/$name"
+    done
+done
 
-mkdir -p "$DIST_DIR"
 make_universal() {
     local name="$1" out="$DIST_DIR/$1"
-    local arm=".build/arm64-apple-macosx/release/$name" x64=".build/x86_64-apple-macosx/release/$name"
-    [[ -f "$arm" && -f "$x64" ]] || die "expected per-arch binaries missing for $name (arm64: $arm, x86_64: $x64). build failed?"
     rm -f "$out"
-    lipo -create "$arm" "$x64" -output "$out"
+    lipo -create "$THIN_DIR/arm64/$name" "$THIN_DIR/x86_64/$name" -output "$out"
     chmod +x "$out"
     local archs; archs="$(lipo -archs "$out")"
     [[ "$archs" == *arm64* && "$archs" == *x86_64* ]] || die "universal $name missing expected archs (got: $archs)"

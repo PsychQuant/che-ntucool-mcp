@@ -4,8 +4,9 @@ Command-line client **and** MCP server for **NTU COOL**, National Taiwan Univers
 deployment (`cool.ntu.edu.tw`). Confirmed via live verification
 ([PsychQuant/ntu-claude-plugins#17](https://github.com/PsychQuant/ntu-claude-plugins/issues/17))
 that NTU COOL is a customized Canvas deployment with a fully open standard
-Canvas REST API — every endpoint this server calls was curl-tested against a
-real course before any code was written.
+Canvas REST API — the read endpoints of the MCP server were curl-tested against
+a real course before any code was written. What has not been tried against the
+real site is listed in the [changelog](CHANGELOG.md) under 0.3.0.
 
 ## Scope
 
@@ -43,7 +44,8 @@ all.
 `announce list|post|edit`, `enroll`. Run `che-ntucool help <subcommand>`.
 Course settings live in `ntucool.json` (see `plugin/skills/ntucool-canvas/SKILL.md`).
 
-Everything it creates is unpublished. Anything students would see — publishing,
+Everything it creates, except announcements, starts unpublished. Anything
+students would see — publishing,
 posting or editing an announcement, changing something already published —
 prints a preview and needs `COOL_ALLOW_PUBLISH=1` plus `--yes` (or `y` at the
 prompt).
@@ -53,21 +55,26 @@ prompt).
 Normally none. A working Canvas token in the macOS keychain (service
 `ntu-cool-canvas`, account `default` or `$NTUCOOL_ACCOUNT`) is used when
 present; otherwise, and whenever NTU COOL rejects it — manually issued tokens
-expire after about an hour — requests ride **a logged-in Safari tab on
-cool.ntu.edu.tw**. Safari needs 開發 → 允許 Apple Events 執行 JavaScript once,
+can stop working within hours (#4) — requests ride **a logged-in Safari tab on
+cool.ntu.edu.tw**. The MCP server also goes to Safari when macOS would have to
+ask you before releasing the token. Safari needs 開發 → 允許 Apple Events 執行 JavaScript once,
 and macOS asks for Automation permission on first use.
 
 The session owner is logged on first use. Set `expected_user_id` in
 `ntucool.json` (CLI) or `NTUCOOL_EXPECTED_USER_ID` (MCP server) to refuse any
-other account.
+other account in Safari. Requests made with a token are not checked.
 
-Tokens are only ever sent to `https://cool.ntu.edu.tw`; absolute URLs pointing
-anywhere else are refused before a request is built.
+Unless you set `NTUCOOL_API_BASE` (for testing), tokens are only ever sent to
+`https://cool.ntu.edu.tw`; absolute URLs pointing anywhere else are refused
+before a request is built.
 
 If you do want a token (it avoids Safari while it lives): NTU COOL → 帳戶 → 設定
 → 已核准的整合 → 新訪問令牌 (NTU's theme hides that block with `display: none`),
 then `security add-generic-password -s ntu-cool-canvas -a default -w` — omit the
 value after `-w` so it is prompted for and never lands in shell history or `ps`.
+macOS may ask before another program reads a token stored this way. The CLI can
+show that prompt when you run it in a terminal; the MCP server never does and
+uses Safari instead.
 
 ## Installation
 
@@ -129,14 +136,14 @@ make install                     # install dev build to ~/bin
 make release-signed VERSION=vX.Y.Z   # signed, notarized, universal binary + GitHub Release
 ```
 
-#### Signing & Notarization (optional — not functionally required)
+#### Signing & Notarization (required for a release, optional for forks and local builds)
 
-> **Note on scope**: che-ntucool only makes outbound HTTPS calls to the Canvas
-> API — it does not touch any TCC-gated macOS API (EventKit, AppleEvents, Photos,
-> etc.), so signing is not functionally required for this project to work. It's
-> applied for Gatekeeper cleanliness and consistency with the rest of the
-> `che-*-mcp` family, whose shared `che-mcps-notary` keychain profile this
-> project reuses.
+> **Note on scope**: without a working token, both binaries drive Safari through
+> `/usr/bin/osascript`, which needs macOS Automation permission. Release binaries
+> use the hardened runtime, so both entitlements files declare
+> `com.apple.security.automation.apple-events`; keep that entry. Signing is also
+> there for Gatekeeper, and for consistency with the rest of the `che-*-mcp`
+> family, whose shared `che-mcps-notary` keychain profile this project reuses.
 
 Release binaries are signed with a Developer ID Application certificate and notarized via Apple's `notarytool`, matching the rest of the `che-*-mcp` family's release process.
 
@@ -168,14 +175,31 @@ Release binaries are signed with a Developer ID Application certificate and nota
 
 **Per-release flow**:
 
-```bash
-make release-signed     # builds → signs + notarizes → packages
-gh release create vX.Y.Z <path-to-binary> [<path-to-mcpb>] --notes "..."
-```
+1. Set the new version in `Sources/CheNtucoolMCP/Server.swift` and
+   `mcpb/manifest.json`, and give it a `## [X.Y.Z]` section in `CHANGELOG.md`.
+   That section becomes the release notes. Merge this into `main`. Leave the
+   plugin's version alone for now.
+2. After `git fetch`, from a clean checkout whose `HEAD` is `origin/main`, in a
+   terminal (it asks `Proceed? [y/N]` once):
 
-`make release-signed` runs `scripts/release.sh` with `REQUIRE_CODESIGN=1` so missing prerequisites fail-fast. After universal binary creation, `scripts/sign-and-notarize.sh` performs codesign + notarization. Notarization typically takes 1–15 minutes (`notarytool submit --wait` blocks until Apple finishes).
+   ```bash
+   make release-signed VERSION=vX.Y.Z
+   ```
 
-**Verification** after build (run all three to confirm end-to-end):
+   This publishes the release: it builds both binaries, signs and notarizes them,
+   packages the `.mcpb`, pushes the tag, creates the GitHub release and uploads
+   everything. Do not run `gh release create` yourself.
+3. Check that the release has `CheNtucoolMCP`, `che-ntucool`, and a `.sha256` for
+   each. The plugin's launchers refuse to install a binary without one.
+4. Only now raise the plugin: `version` and `binary_version` in
+   `plugin/.claude-plugin/plugin.json`, and `version` in
+   `.claude-plugin/marketplace.json`. In the other order, people get a plugin
+   whose binary does not exist yet. Someone who has the plugin gets a change to
+   it only when `version` goes up, even if the binaries stay the same.
+
+`make release-signed` runs `scripts/release.sh` with `REQUIRE_CODESIGN=1` so missing prerequisites fail-fast. After universal binary creation, `scripts/sign-and-notarize.sh` performs codesign + notarization, once per binary. Notarization typically takes 1–15 minutes each (`notarytool submit --wait` blocks until Apple finishes).
+
+**Verification** after the release, on the files downloaded from it (run all three, on both binaries, to confirm end-to-end):
 
 ```bash
 # 1. Signature properties (cert + hardened runtime + team ID)
@@ -214,7 +238,7 @@ spctl -a -vvv -t install path/to/CheNtucoolMCP
 make install               # installs ad-hoc to ~/bin (dev only)
 ```
 
-`scripts/release.sh` auto-skips signing when `DEVELOPER_ID` is unset OR the cert isn't in your keychain — so contributors / CI / forks can build a working unsigned artifact for testing. `make release-signed` enforces signing via `REQUIRE_CODESIGN=1` and fails fast if anything is missing.
+Do not run `scripts/release.sh` for a test build. When `DEVELOPER_ID` is unset or the cert isn't in your keychain it skips signing, but it still pushes the tag and publishes the release, to the repository named in its `REPO=` line. `make release-signed` enforces signing via `REQUIRE_CODESIGN=1` and fails fast if anything is missing.
 
 **Signing identity environment**:
 
@@ -228,7 +252,7 @@ make install               # installs ad-hoc to ~/bin (dev only)
 
 **Known limitation — no stapling**: `stapler staple` does not support raw Mach-O binaries (only `.app` / `.pkg` / `.dmg` bundles). After notarization, Gatekeeper will online-check the binary on first launch instead of reading a stapled ticket. End users behind air-gapped networks may see "cannot verify developer" warnings; one launch with network resolves it (Apple caches the verdict). Mitigation: `xcrun stapler staple` on a future `.pkg` wrapper if needed.
 
-**Upgrade trap (if shipping over an existing install)**: If users have an older version of `CheNtucoolMCP` already installed (e.g. ad-hoc signed prior version), they should `rm -f` the old binary before replacing it. macOS caches code-signature hashes per-inode; copying a new binary over an inode held open by a still-running old process leaves a stale cache that causes the kernel to kill the new binary on exec with "load code signature error 2". The `Makefile install:` target and the user-facing install instructions both use `rm -f` defensively.
+**Upgrade trap (if shipping over an existing install)**: If users have an older version of `CheNtucoolMCP` already installed (e.g. ad-hoc signed prior version), they should `rm -f` the old binary before replacing it. macOS caches code-signature hashes per-inode; copying a new binary over an inode held open by a still-running old process leaves a stale cache that causes the kernel to kill the new binary on exec with "load code signature error 2". The `Makefile install:` target uses `rm -f` for this, and the plugin's launchers move a new file into place.
 
 **Troubleshooting**:
 
