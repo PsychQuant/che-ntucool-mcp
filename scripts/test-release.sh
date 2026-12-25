@@ -7,6 +7,9 @@
 # Usage: scripts/test-release.sh
 
 set -u
+# Inherited from a git hook or `git rebase -x`, GIT_DIR would send the commits
+# below into the repository this runs in.
+unset $(git rev-parse --local-env-vars)
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
 WORK="$(mktemp -d "${TMPDIR:-/tmp}/test-release.XXXXXX")" || exit 1
@@ -23,7 +26,7 @@ no_tag() { [ -z "$(git -C "$REPO" tag)$(git -C "$WORK/origin.git" tag)" ]; }
 # ---- A repository that passes release.sh's sanity checks for v9.8.7 ----------
 
 REPO="$WORK/repo"
-export HOME="$WORK/home" GIT_CONFIG_NOSYSTEM=1; mkdir -p "$HOME" "$REPO/scripts" "$REPO/mcpb" "$WORK/bin"
+export HOME="$WORK/home" GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null; mkdir -p "$HOME" "$REPO/scripts" "$REPO/mcpb" "$WORK/bin"
 unset DEVELOPER_ID NOTARY_PROFILE SKIP_CODESIGN REQUIRE_CODESIGN
 cp "$HERE/release.sh" "$REPO/scripts/"
 printf '#!/bin/bash\necho "sign-and-notarize $*" >> "%s/calls"\n' "$WORK" > "$REPO/scripts/sign-and-notarize.sh"
@@ -85,7 +88,7 @@ check "answering n publishes nothing" eval '[ "$RC" -eq 0 ] && never_called "cod
 release y 'echo 9.8.6' 'echo 9.8.7'
 check "the server reports another version: stops before signing" stopped_before_signing
 check "... and says which binary, what it reports and where to change it" \
-    eval 'says CheNtucoolMCP && says 9.8.6 && says Sources/CheNtucoolCore/Version.swift'
+    eval "says \"CheNtucoolMCP reports '9.8.6'\" && says Sources/CheNtucoolCore/Version.swift"
 
 release y 'echo 9.8.7' 'echo 9.8.70'
 check "the CLI reports another version: stops before signing" stopped_before_signing
@@ -93,11 +96,13 @@ check "... and names the CLI" says "che-ntucool reports '9.8.70'"
 
 release y 'echo 9.8.7' 'echo "Unknown option --version" >&2; exit 64'
 check "a binary without --version: stops before signing" stopped_before_signing
+check "... and shows its own error, not advice about the version" \
+    eval 'says "Unknown option --version" && says "exit 64" && silent_about Version.swift'
 
 release y 'echo 9.8.7; exit 3' 'echo 9.8.7'
 check "the right version but a failing exit code: stops before signing" stopped_before_signing
 
-release y 'cat; echo 9.8.7' 'echo 9.8.7'
+release n 'cat; echo 9.8.7' 'echo 9.8.7'
 check "the answer to the question is not fed to the binaries" says "About to release v9.8.7"
 
 echo

@@ -3,6 +3,13 @@ import XCTest
 @testable import CheNtucoolCore
 
 final class LaunchOptionsTests: XCTestCase {
+    /// v0.2.2 told its client it was 0.2.0. Only creates the server: nothing
+    /// is started, and no credential is read before a tool is called.
+    func testTheServerTellsItsClientTheSameVersion() async {
+        let mcp = await NtucoolMCPServer()
+        XCTAssertEqual(mcp.server.version, CheNtucoolVersion.current)
+    }
+
     func testVersionIsAnsweredWithoutStartingTheServer() {
         XCTAssertEqual(LaunchOptions.reply(to: ["CheNtucoolMCP", "--version"]), CheNtucoolVersion.current)
     }

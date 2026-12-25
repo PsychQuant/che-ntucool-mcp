@@ -155,8 +155,9 @@ info "Universal binaries built: $BINARY_PATH ($BINARY_SIZE), $CLI_PATH ($(ls -lh
 # it would take the answer to the question below.
 check_version() {
     local name="$1" got status=0
-    got="$("$DIST_DIR/$name" --version </dev/null 2>/dev/null)" || status=$?
-    [[ $status -eq 0 && "$got" == "$VERSION_NO_V" ]] || die "$name reports '$got' (exit $status), releasing '$VERSION_NO_V'.
+    got="$("$DIST_DIR/$name" --version </dev/null)" || status=$?
+    [[ $status -eq 0 ]] || die "$name --version failed (exit $status, output '$got')."
+    [[ "$got" == "$VERSION_NO_V" ]] || die "$name reports '$got', releasing '$VERSION_NO_V'.
         Set the version in Sources/CheNtucoolCore/Version.swift."
 }
 check_version "$BINARY_NAME"

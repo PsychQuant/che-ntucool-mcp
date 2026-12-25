@@ -8,7 +8,7 @@ import CheNtucoolCore
 /// verification that established this is safe/possible, and #18 for the tracking
 /// issue this project implements.
 class NtucoolMCPServer {
-    private let server: Server
+    let server: Server
     private let transport: StdioTransport
 
     /// Keychain account used to look up the Personal Access Token. Overridable via
