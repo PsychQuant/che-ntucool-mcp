@@ -10,8 +10,10 @@ marketplace since 2026-10-18, but without them: its `che-ntucool` command could
 not be installed, and its MCP server was still the one from 0.2.2. The plugin
 version that goes with these binaries is **0.3.1**.
 
-Several commands have not been run against the real NTU COOL yet. See "Not yet
-tried against the real NTU COOL" below before using them on a live course.
+Most commands, and the MCP server of this version, have not been run against
+the real NTU COOL yet: of the 15 CLI commands, only `state` and `enroll` have.
+See "Not yet tried against the real NTU COOL" below before using the others on
+a live course.
 
 ### Upgrading
 
@@ -32,8 +34,18 @@ claude plugin marketplace update che-ntucool
 claude plugin update che-ntucool@che-ntucool
 ```
 
+Plugin 0.3.0 downloads these binaries by itself the next time it starts them.
+If it was installed before 2026-12-25, it does so without checking them against
+the published SHA-256. Update to 0.3.1 to get that check.
+
 In both cases, start a new Claude Code session afterwards. The MCP server and
 the CLI each download their binary the first time they start.
+
+**Claude Desktop.** Install `che-ntucool-mcp-0.3.0.mcpb` from this release. It
+has the MCP server only.
+
+To use Safari instead of a token, turn on 開發 → 允許 Apple Events 執行
+JavaScript in Safari once; macOS asks for Automation permission on first use.
 
 After an upgrade from 0.2.x the MCP tools have a new prefix,
 `mcp__plugin_che-ntucool_ntucool__` instead of
@@ -59,18 +71,24 @@ For the following there is no record of a run against the real site:
   `assignment set`, have no automated test either.
 - These reads: `quiz list`, `assignment groups`, `assignment list`,
   `announce list`.
-- The MCP server of this version, both with a token and through Safari.
+- The MCP server of this version, both with a token and through Safari,
+  including posting grades and announcements.
+- The desktop bundle (`.mcpb`) in Claude Desktop.
 - The CLI with a keychain token, and the switch to Safari when NTU COOL rejects
   the token.
-- Refusing another account with `expected_user_id` or
-  `NTUCOOL_EXPECTED_USER_ID`. Automated tests cover it.
+- Refusing another account in Safari with `expected_user_id` or
+  `NTUCOOL_EXPECTED_USER_ID`. Automated tests cover the check, but not reading
+  the environment variable. Requests made with a token are not checked.
 - The signed binaries of this release. The runs above used a local build.
 
-When you use one of these for the first time, try it on something students
-cannot see, and look at the result in NTU COOL.
+When you use one of these for the first time, do it in a course without
+students, and look at the result in NTU COOL. Announcements have no hidden
+mode: `announce post` and the MCP tool `post_announcement` notify the whole
+class at once, and that cannot be taken back.
 
-"Manually issued tokens expire after about an hour" is what we saw in September
-2026. We have not confirmed it (#4).
+The tool's messages say that manually issued tokens expire after about an hour.
+In September 2026 one did, another stopped working within three hours, and one
+was still in use a week after it was made. We do not know the rule (#4).
 
 ### Added
 - `che-ntucool` CLI (on the Bash tool's PATH via the plugin's `bin/`):
@@ -78,27 +96,31 @@ cannot see, and look at the result in NTU COOL.
   `assignment groups|list|create|set`, `announce list|post|edit`, `enroll`,
   with `--json`. Course settings in `ntucool.json` (`course_id`, week →
   module ids, `timezone`, `expected_user_id`, `quiz_option_sets`).
-- Quizzes are built from the course repo's `W<NN>/測驗.md` format;
-  `--dry-run` parses and checks every answer against the option set offline.
+- Quizzes are built from a markdown file (`W<NN>/測驗.md` in the maintainer's
+  own course repository, which is not public); `--dry-run` parses it and checks
+  every answer against the option set offline.
   Announcements are posted from `announcements/*.md` (title line and
   `## 正文` only).
-- Safari session fallback: when the keychain has no token or NTU COOL
-  rejects it (manual tokens expire after about an hour), requests ride a
-  logged-in Safari tab on cool.ntu.edu.tw. Used by both the CLI and the MCP
-  server. The session owner is logged; `expected_user_id` /
-  `NTUCOOL_EXPECTED_USER_ID` refuses any other account. The desktop bundle's
-  description and privacy text describe it too.
+- Safari session fallback: when the keychain has no token, NTU COOL rejects it,
+  or macOS would have to ask before releasing it to a program without a
+  terminal, requests ride a logged-in Safari tab on cool.ntu.edu.tw. Used by
+  both the CLI and the MCP server. The session owner is logged;
+  `expected_user_id` / `NTUCOOL_EXPECTED_USER_ID` refuses any other account in
+  Safari. The desktop bundle's description and privacy text describe it too.
+- The MCP server no longer shows the keychain permission dialog. A token it may
+  not read without that dialog is not used; it goes to Safari instead.
 - `com.apple.security.automation.apple-events` entitlement on both binaries.
 
 ### Safety
-- Everything the CLI creates is unpublished. A student-visible write (body
-  publishes, announcement post/edit, or the target is already published)
-  prints a preview and needs `COOL_ALLOW_PUBLISH=1` plus `--yes` or an
-  interactive `y` — the same contract as the course repo's `cool_build.py`,
-  so the repo's publish hook still fires.
+- Everything the CLI creates, except announcements, starts unpublished. A
+  student-visible write (body publishes, announcement post/edit, or the target
+  is already published) prints a preview and needs `COOL_ALLOW_PUBLISH=1` plus
+  `--yes` or an interactive `y`.
 - Bearer tokens are only sent to the configured API origin over https:
   absolute URLs from callers or from Canvas `Link` headers pointing
-  anywhere else are refused before a request is built.
+  anywhere else are refused before a request is built. (Setting
+  `NTUCOOL_API_BASE`, which is for testing, to an http address sends them
+  there.)
 - Only a credential-rejection 401 switches to Safari; a permission 401
   ("user not authorized") is returned as-is instead of being retried under
   whoever a Safari tab is logged in as.
@@ -108,8 +130,9 @@ cannot see, and look at the result in NTU COOL.
   (inside `tell application "Safari"`, `tab` is Safari's tab class), so the
   Safari path could never find a COOL tab. Found in the live acceptance run.
 
-The rest are in the plugin's launcher and SessionStart hook, so they come with
-plugin 0.3.1 and not with the binaries:
+The rest are in the plugin: its launchers (the scripts that download and start
+the binaries) and its SessionStart hook. They come with plugin 0.3.1, not with
+the binaries:
 
 - A downloaded binary is checked against the `<asset>.sha256` published next to
   it before anything is replaced. A mismatch, a missing checksum, or a failed
@@ -143,9 +166,10 @@ plugin 0.3.1 and not with the binaries:
   them, so a read-only one no longer makes every start download again (#8).
 
 ### Verified
-- `che-ntucool state` against course 64652 matches `cool_build.py state`
-  item for item (17 modules, 47 items, 16 discussions, 13 quizzes, 15
-  assignments, 3 files). Run in September 2026 with a local build.
+- `che-ntucool state` against course 64652 matches the output of the script the
+  maintainer used before it, item for item (17 modules, 47 items, 16
+  discussions, 13 quizzes, 15 assignments, 3 files). Run in September 2026 with
+  a local build.
 - The launchers: `make test-plugin`, against a stand-in for GitHub.
 
 ## [0.2.2] - 2026-08-19

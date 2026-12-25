@@ -4,8 +4,9 @@ Command-line client **and** MCP server for **NTU COOL**, National Taiwan Univers
 deployment (`cool.ntu.edu.tw`). Confirmed via live verification
 ([PsychQuant/ntu-claude-plugins#17](https://github.com/PsychQuant/ntu-claude-plugins/issues/17))
 that NTU COOL is a customized Canvas deployment with a fully open standard
-Canvas REST API — every endpoint this server calls was curl-tested against a
-real course before any code was written.
+Canvas REST API — the read endpoints of the MCP server were curl-tested against
+a real course before any code was written. What has not been tried against the
+real site is listed per version in the [changelog](CHANGELOG.md).
 
 ## Scope
 
@@ -43,7 +44,8 @@ all.
 `announce list|post|edit`, `enroll`. Run `che-ntucool help <subcommand>`.
 Course settings live in `ntucool.json` (see `plugin/skills/ntucool-canvas/SKILL.md`).
 
-Everything it creates is unpublished. Anything students would see — publishing,
+Everything it creates, except announcements, starts unpublished. Anything
+students would see — publishing,
 posting or editing an announcement, changing something already published —
 prints a preview and needs `COOL_ALLOW_PUBLISH=1` plus `--yes` (or `y` at the
 prompt).
@@ -53,13 +55,14 @@ prompt).
 Normally none. A working Canvas token in the macOS keychain (service
 `ntu-cool-canvas`, account `default` or `$NTUCOOL_ACCOUNT`) is used when
 present; otherwise, and whenever NTU COOL rejects it — manually issued tokens
-expire after about an hour — requests ride **a logged-in Safari tab on
-cool.ntu.edu.tw**. Safari needs 開發 → 允許 Apple Events 執行 JavaScript once,
+can stop working within hours (#4) — requests ride **a logged-in Safari tab on
+cool.ntu.edu.tw**. The MCP server also goes to Safari when macOS would have to
+ask you before releasing the token. Safari needs 開發 → 允許 Apple Events 執行 JavaScript once,
 and macOS asks for Automation permission on first use.
 
 The session owner is logged on first use. Set `expected_user_id` in
 `ntucool.json` (CLI) or `NTUCOOL_EXPECTED_USER_ID` (MCP server) to refuse any
-other account.
+other account in Safari. Requests made with a token are not checked.
 
 Tokens are only ever sent to `https://cool.ntu.edu.tw`; absolute URLs pointing
 anywhere else are refused before a request is built.
@@ -172,8 +175,8 @@ Release binaries are signed with a Developer ID Application certificate and nota
    `mcpb/manifest.json`, and give it a `## [X.Y.Z]` section in `CHANGELOG.md`.
    That section becomes the release notes. Merge this into `main`. Leave the
    plugin's version alone for now.
-2. From a clean checkout whose `HEAD` is `origin/main`, in a terminal (it asks
-   `Proceed? [y/N]` once):
+2. After `git fetch`, from a clean checkout whose `HEAD` is `origin/main`, in a
+   terminal (it asks `Proceed? [y/N]` once):
 
    ```bash
    make release-signed VERSION=vX.Y.Z
@@ -192,7 +195,7 @@ Release binaries are signed with a Developer ID Application certificate and nota
 
 `make release-signed` runs `scripts/release.sh` with `REQUIRE_CODESIGN=1` so missing prerequisites fail-fast. After universal binary creation, `scripts/sign-and-notarize.sh` performs codesign + notarization, once per binary. Notarization typically takes 1–15 minutes each (`notarytool submit --wait` blocks until Apple finishes).
 
-**Verification** after build (run all three, on both binaries, to confirm end-to-end):
+**Verification** after the release, on the files downloaded from it (run all three, on both binaries, to confirm end-to-end):
 
 ```bash
 # 1. Signature properties (cert + hardened runtime + team ID)
@@ -231,7 +234,7 @@ spctl -a -vvv -t install path/to/CheNtucoolMCP
 make install               # installs ad-hoc to ~/bin (dev only)
 ```
 
-`scripts/release.sh` auto-skips signing when `DEVELOPER_ID` is unset OR the cert isn't in your keychain — so contributors / CI / forks can build a working unsigned artifact for testing. `make release-signed` enforces signing via `REQUIRE_CODESIGN=1` and fails fast if anything is missing.
+Do not run `scripts/release.sh` for a test build. When `DEVELOPER_ID` is unset or the cert isn't in your keychain it skips signing, but it still pushes the tag and publishes the release, to the repository named in its `REPO=` line. `make release-signed` enforces signing via `REQUIRE_CODESIGN=1` and fails fast if anything is missing.
 
 **Signing identity environment**:
 
