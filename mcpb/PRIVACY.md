@@ -27,6 +27,8 @@ that dialog):
 
 - It asks Safari for the addresses of all open tabs, to find the ones on
   `cool.ntu.edu.tw`. The addresses of other tabs are not kept, logged or sent.
+  One exception: if an NTU COOL tab moves to another site while the server is
+  using it, the error message names that site.
 - It runs JavaScript in those tabs, one after another, until one answers, and
   then keeps using that one. Requests go out with your NTU COOL login. On a write it also reads the page's `_csrf_token` cookie, which goes
   back to NTU COOL with the request.

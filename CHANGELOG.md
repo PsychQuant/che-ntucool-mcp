@@ -35,17 +35,21 @@ claude plugin update che-ntucool@che-ntucool
 ```
 
 Plugin 0.3.0 downloads these binaries by itself the next time it starts them.
-If it was installed before 2026-12-25, it does so without checking them against
-the published SHA-256. Update to 0.3.1 to get that check.
+If it was installed on or before 2026-12-25, it may do so without checking them
+against the published SHA-256. Version 0.3.1 checks every download, but not a
+binary that is already there. To have these downloaded again and checked,
+delete `~/bin/CheNtucoolMCP` and `~/bin/che-ntucool` after updating.
 
 In both cases, start a new Claude Code session afterwards. The MCP server and
-the CLI each download their binary the first time they start.
+the CLI each download their binary the first time they start, unless plugin
+0.3.0 already did.
 
 **Claude Desktop.** Install `che-ntucool-mcp-0.3.0.mcpb` from this release. It
 has the MCP server only.
 
-To use Safari instead of a token, turn on 開發 → 允許 Apple Events 執行
-JavaScript in Safari once; macOS asks for Automation permission on first use.
+Without a usable token, requests go through Safari. For that, turn on 開發 →
+允許 Apple Events 執行 JavaScript in Safari once; macOS asks for Automation
+permission on first use.
 
 After an upgrade from 0.2.x the MCP tools have a new prefix,
 `mcp__plugin_che-ntucool_ntucool__` instead of

@@ -6,7 +6,7 @@ deployment (`cool.ntu.edu.tw`). Confirmed via live verification
 that NTU COOL is a customized Canvas deployment with a fully open standard
 Canvas REST API — the read endpoints of the MCP server were curl-tested against
 a real course before any code was written. What has not been tried against the
-real site is listed per version in the [changelog](CHANGELOG.md).
+real site is listed in the [changelog](CHANGELOG.md) under 0.3.0.
 
 ## Scope
 
@@ -64,13 +64,17 @@ The session owner is logged on first use. Set `expected_user_id` in
 `ntucool.json` (CLI) or `NTUCOOL_EXPECTED_USER_ID` (MCP server) to refuse any
 other account in Safari. Requests made with a token are not checked.
 
-Tokens are only ever sent to `https://cool.ntu.edu.tw`; absolute URLs pointing
-anywhere else are refused before a request is built.
+Unless you set `NTUCOOL_API_BASE` (for testing), tokens are only ever sent to
+`https://cool.ntu.edu.tw`; absolute URLs pointing anywhere else are refused
+before a request is built.
 
 If you do want a token (it avoids Safari while it lives): NTU COOL → 帳戶 → 設定
 → 已核准的整合 → 新訪問令牌 (NTU's theme hides that block with `display: none`),
 then `security add-generic-password -s ntu-cool-canvas -a default -w` — omit the
 value after `-w` so it is prompted for and never lands in shell history or `ps`.
+macOS may ask before another program reads a token stored this way. The CLI can
+show that prompt when you run it in a terminal; the MCP server never does and
+uses Safari instead.
 
 ## Installation
 
