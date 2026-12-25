@@ -22,6 +22,13 @@
 - The plugin's README said a Canvas token has to be stored first, and linked to
   a section that does not exist (#20).
 
+### Tests
+
+- `module publish`, `quiz update-question` and `assignment set`, which had no
+  automated test in 0.3.0, have them now: what is sent, when a confirmation is
+  needed, and that nothing is sent when it is refused (#19). There is still no
+  record of a run of these three against the real NTU COOL.
+
 ## [0.3.0] - 2026-12-25
 
 The plugin is now **che-ntucool**: a command-line client alongside the MCP
