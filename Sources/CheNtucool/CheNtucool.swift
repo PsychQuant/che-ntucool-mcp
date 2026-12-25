@@ -18,6 +18,7 @@ struct CheNtucool: AsyncParsableCommand {
         Safari 已登入的 cool.ntu.edu.tw 分頁。課程設定讀 --config、$CHE_NTUCOOL_CONFIG 或 ./ntucool.json。
         學生看得到的寫入（發布、公告、修改已發布的內容）要 COOL_ALLOW_PUBLISH=1，並用 --yes 或互動確認。
         """,
+        version: CheNtucoolVersion.current,
         subcommands: [
             StateCommand.self, ModuleCommand.self, QuizCommand.self,
             AssignmentCommand.self, AnnounceCommand.self, EnrollCommand.self,

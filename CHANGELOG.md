@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+### Added
+
+- `che-ntucool --version` and `CheNtucoolMCP --version` print the version and
+  exit. Both, and the version the MCP server tells its client, come from one
+  place, and the release script stops when a built binary reports another
+  version than the one being released (#18).
+
 ### Fixed
 
 - **The plugin's skill and `/ntucool-courses` listed MCP tools under names an

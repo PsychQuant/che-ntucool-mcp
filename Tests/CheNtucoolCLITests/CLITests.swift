@@ -3,6 +3,15 @@ import ArgumentParser
 @testable import che_ntucool
 @testable import CheNtucoolCore
 
+final class VersionOptionTests: XCTestCase {
+    func testVersionOptionPrintsTheSharedVersionAndSucceeds() {
+        XCTAssertThrowsError(try CheNtucool.parseAsRoot(["--version"])) { error in
+            XCTAssertEqual(CheNtucool.message(for: error), CheNtucoolVersion.current)
+            XCTAssertEqual(CheNtucool.exitCode(for: error), .success)
+        }
+    }
+}
+
 final class ConsoleGateTests: XCTestCase {
     private func request(visible: Bool) -> WriteRequest {
         WriteRequest(method: "PUT", path: "courses/1/quizzes/2", body: ["quiz": ["published": visible]],
