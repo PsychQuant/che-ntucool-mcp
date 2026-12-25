@@ -24,6 +24,10 @@ VERSION_FILE="$INSTALL_DIR/.${BINARY_NAME}.version"
 ATTEMPT_FILE="$INSTALL_DIR/.${BINARY_NAME}.attempt"
 RETRY_AFTER=3600   # seconds
 
+# write_state <file> <line>: puts a new file in place of whatever is there (a
+# read-only file, a symlink), so that a state file can always be updated.
+write_state() { { rm -f "$1" && echo "$2" > "$1"; } 2>/dev/null; }
+
 if [[ -d "$BINARY" ]]; then
     echo "$BINARY_NAME: ERROR — $BINARY is a directory, not a file; remove or rename it" >&2
     exit 1
@@ -46,6 +50,8 @@ fi
 
 INSTALLED_VERSION=""
 [[ -f "$VERSION_FILE" ]] && INSTALLED_VERSION=$(tr -d '[:space:]' < "$VERSION_FILE" 2>/dev/null || true)
+# It goes into messages and the runtime JSON: anything else is no version.
+[[ "$INSTALLED_VERSION" =~ ^[0-9A-Za-z._+%-]+$ ]] || INSTALLED_VERSION=""
 
 HAVE_BINARY=false
 [[ -f "$BINARY" && -x "$BINARY" ]] && HAVE_BINARY=true
@@ -56,11 +62,11 @@ if ! $HAVE_BINARY; then
 elif [[ -n "$DESIRED_VERSION" && "$INSTALLED_VERSION" != "$DESIRED_VERSION" ]]; then
     REASON="plugin wants v${DESIRED_VERSION}, installed is v${INSTALLED_VERSION:-unknown}"
 
-    # Tried less than an hour ago: run what is there, without the network. A
-    # record of another version, from the future, or not in the form above
-    # holds nothing back.
+    # Tried less than an hour ago, or being tried by another start right now:
+    # run what is there, without the network. A record of another version, from
+    # the future, or not in the form above holds nothing back.
     TRIED_VERSION="" TRIED_AT=""
-    { read -r TRIED_VERSION TRIED_AT < "$ATTEMPT_FILE"; } 2>/dev/null
+    [[ -f "$ATTEMPT_FILE" ]] && { read -r TRIED_VERSION TRIED_AT < "$ATTEMPT_FILE"; } 2>/dev/null
     if [[ "$TRIED_VERSION" == "$DESIRED_VERSION" && "$TRIED_AT" =~ ^[1-9][0-9]{0,10}$ ]]; then
         AGE=$(($(date +%s) - TRIED_AT))
         if [[ $AGE -ge 0 && $AGE -lt $RETRY_AFTER ]]; then
@@ -76,16 +82,16 @@ if [[ -n "$REASON" ]]; then
 
     # Recorded before the first request, so that a run that is killed half way
     # counts as a try too.
-    [[ -n "$DESIRED_VERSION" ]] \
-        && { echo "$DESIRED_VERSION $(date +%s)" > "$ATTEMPT_FILE"; } 2>/dev/null
+    [[ -n "$DESIRED_VERSION" ]] && write_state "$ATTEMPT_FILE" "$DESIRED_VERSION $(date +%s)"
 
     # What killed runs left behind (there is no trap, see below): this
-    # wrapper's own downloads older than 60 minutes (no download takes that
-    # long: curl gives up after 300 s), and the shared <binary>.tmp of versions
-    # before #2. -H: ~/bin itself may be a symlink.
+    # wrapper's own downloads older than 30 minutes, and the shared
+    # <binary>.tmp of versions before #2. No download takes that long (curl
+    # gives up after 300 s), and it is less than RETRY_AFTER, so the next try
+    # finds them. -H: ~/bin itself may be a symlink.
     find -H "$INSTALL_DIR" -maxdepth 1 -type f \
         \( -name ".${BINARY_NAME}.download.*" -o -name "${BINARY_NAME}.tmp" \) \
-        -mmin +60 -exec rm -f {} + 2>/dev/null
+        -mmin +30 -exec rm -f {} + 2>/dev/null
 
     URL=""
     for API_URL in \
@@ -159,8 +165,8 @@ if [[ -n "$REASON" ]]; then
 
         if [[ -z "$FAILURE" ]]; then
             INSTALLED_VERSION="${RELEASE_VERSION:-${DESIRED_VERSION:-unknown}}"
-            echo "$INSTALLED_VERSION" > "$VERSION_FILE"
-            [[ "$INSTALLED_VERSION" == "$DESIRED_VERSION" ]] && rm -f "$ATTEMPT_FILE" 2>/dev/null
+            write_state "$VERSION_FILE" "$INSTALLED_VERSION" \
+                && [[ "$INSTALLED_VERSION" == "$DESIRED_VERSION" ]] && rm -f "$ATTEMPT_FILE" 2>/dev/null
             echo "$BINARY_NAME: installed v$INSTALLED_VERSION (SHA-256 verified)" >&2
         elif $HAVE_BINARY; then
             echo "$BINARY_NAME: WARNING — $FAILURE, keeping existing binary" >&2

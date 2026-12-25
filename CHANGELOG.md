@@ -17,7 +17,7 @@
 - No signal trap: a signal ends a download as before. The temporary file is
   named `.<binary>.download.XXXXXX`; a refusal removes it. A run that was
   killed leaves it behind, so each run that looks for a release first removes
-  that wrapper's own such files older than 60 minutes, and the shared
+  that wrapper's own such files older than 30 minutes, and the shared
   `<binary>.tmp` that earlier versions left (#2, #13).
 - When the version the plugin wants cannot be installed and there is a binary
   to run, the wrappers no longer look it up and download it again at every
@@ -28,14 +28,16 @@
   latest release is what is already installed, it is not downloaded again
   (#8).
 - `~/bin/.CheNtucoolMCP.runtime.json` names the version that runs, not the one
-  the plugin wants, so the SessionStart hook stops a server that still runs an
-  old binary after the new one was installed. It leaves a server alone when
-  the wanted version was tried and could not be installed: starting it again
-  would run the same binary (#9).
-- An HTTP error during the download is reported as a failed download with
-  `curl`'s exit code, not as a checksum that does not match, and so is one for
-  the `.sha256`. A binary path that is a directory is refused also when the
-  recorded version matches (#13).
+  the plugin wants. The SessionStart hook, which looks at the server started
+  last, stops it only when starting it again would run another binary, and
+  leaves it alone when the wanted version was tried, or is being tried, and is
+  not installed (#9).
+- An HTTP error during the download is reported as a failed download, not as a
+  checksum that does not match, and one for the `.sha256` as a checksum that
+  could not be fetched; both with `curl`'s exit code. A binary path that is a
+  directory is refused also when the recorded version matches (#13).
+- The wrappers replace their state files in `~/bin` instead of writing into
+  them, so a read-only one no longer makes every start download again.
   Tests: `make test-plugin` also runs `scripts/test-session-start.sh`.
 
 ## [0.3.0] - 2026-09-24

@@ -317,7 +317,7 @@ words_sorted() { printf '%s' "$1" | tr ' ' '\n' | grep -v '^$' | sort | tr '\n' 
 
 # A run that was killed leaves its download behind (no trap, by design). The
 # next run that looks for a release removes this wrapper's own leftovers older
-# than 60 minutes, and the <binary>.tmp of versions before #2. It keeps
+# than 30 minutes, and the <binary>.tmp of versions before #2. It keeps
 # younger ones (a run still going) and anything else in ~/bin.
 new_home stale che-ntucool yes
 mkdir -p "$H/bin/.che-ntucool.download.DIR"
@@ -325,9 +325,9 @@ while read -r age f; do
     echo x > "$H/bin/$f"; touch -t "$(minutes_ago "$age")" "$H/bin/$f"
 done <<'EOF'
 120 .che-ntucool.download.OLD1
-62 .che-ntucool.download.OLD2
+32 .che-ntucool.download.OLD2
 120 che-ntucool.tmp
-58 .che-ntucool.download.58MIN
+28 .che-ntucool.download.28MIN
 10 .che-ntucool.download.10MIN
 0 .che-ntucool.download.FRESH
 120 .che-ntucool.download.DIR/.che-ntucool.download.INSIDE
@@ -340,14 +340,14 @@ ln -s other-tool "$H/bin/.che-ntucool.download.LINK"
 touch -h -t "$(minutes_ago 120)" "$H/bin/.che-ntucool.download.LINK"
 OUT=$(run_wrapper "$CLI" che-ntucool hash-only); RC=$?
 got=$(words_sorted "$(leftovers che-ntucool)")
-want=$(words_sorted ".che-ntucool.download.58MIN .che-ntucool.download.10MIN .che-ntucool.download.FRESH \
+want=$(words_sorted ".che-ntucool.download.28MIN .che-ntucool.download.10MIN .che-ntucool.download.FRESH \
     .che-ntucool.download.DIR .che-ntucool.download.LINK .CheNtucoolMCP.download.OTHER CheNtucoolMCP.tmp \
     .che-ntucool.OLD4 other-tool")
 if [[ $RC -eq 0 && "$OUT" == *"new binary --probe"* && "$got" == "$want" \
       && -e "$H/bin/.che-ntucool.download.DIR/.che-ntucool.download.INSIDE" ]]; then
-    pass "own downloads older than 60 min removed; younger and unrelated files kept"
+    pass "own downloads older than 30 min removed; younger and unrelated files kept"
 else
-    fail "own downloads older than 60 min removed; younger and unrelated files kept" \
+    fail "own downloads older than 30 min removed; younger and unrelated files kept" \
         "rc=$RC kept=[$got] want=[$want] out=$(echo "$OUT" | tr '\n' '|')"
 fi
 
@@ -361,7 +361,7 @@ expect_installed "bin in the home directory is a symlink → installed, old down
 # `remote-time` in ~/.curlrc would give a fresh download the date of the
 # release, and the clean-up of another run would take it for an old one.
 FAKE_REMOTE_TIME=1 run_case remote-time "$CLI" che-ntucool hash-only no
-if [[ $RC -eq 0 && -n "$(find "$H/bin/che-ntucool" -mmin -60)" ]]; then
+if [[ $RC -eq 0 && -n "$(find "$H/bin/che-ntucool" -mmin -30)" ]]; then
     pass "remote-time in ~/.curlrc: the download keeps today's date"
 else
     fail "remote-time in ~/.curlrc: the download keeps today's date" "rc=$RC $(ls -l "$H/bin/che-ntucool")"
@@ -479,6 +479,32 @@ else
     fail "attempt record that cannot be read → tried, no shell error shown" "$OUT"
 fi
 
+# State files that cannot be written in place: read-only ones, and a symlink,
+# whose target is not the wrapper's to write.
+new_home version-readonly che-ntucool yes
+chmod 444 "$H/bin/.che-ntucool.version"
+three_starts new
+expect_net "read-only version file, 3 starts → downloaded once" 1 3 "$VERSION"
+new_home record-readonly che-ntucool yes
+record "$VERSION $(seconds_ago 3601)"; chmod 444 "$H/bin/.che-ntucool.attempt"
+three_starts old bad
+expect_net "read-only attempt record, bad checksum, 3 starts → downloaded once" 1 3 0.0.1
+new_home record-symlink che-ntucool yes
+echo mine > "$H/notes"; ln -s ../notes "$H/bin/.che-ntucool.attempt"
+OUT=$(run_wrapper "$CLI" che-ntucool bad)
+if [[ "$(cat "$H/notes")" == mine ]]; then pass "attempt record is a symlink → its target is not written"
+else fail "attempt record is a symlink → its target is not written" "$(cat "$H/notes")"; fi
+
+# A named pipe there must not hold the start.
+new_home record-pipe che-ntucool yes
+mkfifo "$H/bin/.che-ntucool.attempt"
+RUN_EXEC="exec" run_wrapper "$CLI" che-ntucool hash-only > "$WORK/pipe.out" &
+PID=$!
+n=0; while kill -0 $PID 2>/dev/null && [[ $n -lt 300 ]]; do sleep 0.1; n=$((n + 1)); done
+kill -KILL $PID 2>/dev/null; wait $PID 2>/dev/null
+if grep -q "new binary --probe" "$WORK/pipe.out"; then pass "attempt record is a named pipe → the start does not hang"
+else fail "attempt record is a named pipe → the start does not hang" "$(tr '\n' '|' < "$WORK/pipe.out")"; fi
+
 # With no binary to run there is nothing to wait with.
 new_home fresh-nobinary che-ntucool no
 mkdir -p "$H/bin"; record "$VERSION $(seconds_ago 60)"
@@ -527,6 +553,10 @@ new_home mcp-runtime-unknown CheNtucoolMCP yes
 rm "$H/bin/.CheNtucoolMCP.version"
 OUT=$(run_wrapper che-ntucool-mcp-wrapper.sh CheNtucoolMCP bad)
 expect_spawned "runtime file for a binary without a version file → unknown" unknown
+new_home mcp-runtime-odd CheNtucoolMCP yes
+echo '0.0.1","pid":1,"x":"y' > "$H/bin/.CheNtucoolMCP.version"
+OUT=$(run_wrapper che-ntucool-mcp-wrapper.sh CheNtucoolMCP bad)
+expect_spawned "runtime file for a version file that holds no version → unknown" unknown
 
 echo
 echo "$PASS passed, $FAIL failed"

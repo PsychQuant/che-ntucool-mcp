@@ -47,11 +47,17 @@ start_server() {
 
 # expect_server <name> <kept|stopped>: runs the hook and looks at the server.
 expect_server() {
-    local got=stopped out
-    out=$(HOME="$H" bash "$WORK/plugin/hooks/session-start.sh" 2>&1)
+    local got=stopped out hook n=0
+    HOME="$H" bash "$WORK/plugin/hooks/session-start.sh" > "$WORK/hook.out" 2>&1 &
+    hook=$!   # a hook that hangs is ended after 30 s
+    {
+        while kill -0 $hook && [[ $n -lt 300 ]]; do sleep 0.1; n=$((n + 1)); done
+        kill -KILL $hook; wait $hook
+    } 2>/dev/null
+    out=$(cat "$WORK/hook.out")
     kill -0 "$SERVER" 2>/dev/null && [[ "$(ps -p "$SERVER" -o stat=)" != Z* ]] && got=kept
     if [[ "$got" == "$2" ]]; then pass "$1 → $2"; else
-        fail "$1 → $2" "server was $got; hook: $out; $(cd "$B" && head -9 .CheNtucoolMCP.*)"; fi
+        fail "$1 → $2" "server was $got; hook: $out; $(cd "$B" && head -9 .CheNtucoolMCP.version .CheNtucoolMCP.runtime.json)"; fi
     kill "$SERVER" 2>/dev/null; wait "$SERVER" 2>/dev/null; SERVER=""
 }
 
@@ -79,6 +85,10 @@ expect_server "wanted version was never tried" stopped
 start_server 0.0.1
 echo "0.0.9 $(date +%s)" > "$B/.CheNtucoolMCP.attempt"
 expect_server "plugin.json wants another version than the one tried" stopped
+
+start_server 0.0.1
+rm "$B/.CheNtucoolMCP.attempt"; mkfifo "$B/.CheNtucoolMCP.attempt"
+expect_server "the attempt record is a named pipe" stopped
 
 start_server 0.0.1 other-program
 rm "$B/.CheNtucoolMCP.attempt"

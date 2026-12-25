@@ -24,7 +24,8 @@ download that was refused), the wrapper runs the binary it has and tries again
 at the first start an hour or more after the last try. To try at the next
 start, delete `~/bin/.CheNtucoolMCP.attempt` (MCP server) or
 `~/bin/.che-ntucool.attempt` (CLI). With no binary installed, every start
-tries.
+tries. A session that is already open keeps its MCP server: start a new
+session to get the new version.
 
 ## Setup
 
