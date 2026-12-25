@@ -71,30 +71,57 @@ if $NEED_DOWNLOAD; then
     else
         # scripts/release.sh uploads <asset>.sha256 (the bare hex digest) next to
         # each binary. Nothing is installed unless the download matches it (#2):
-        # a missing checksum, a mismatch, or no way to compute one all refuse.
+        # a missing or unreachable checksum, a mismatch, or no way to compute
+        # one all refuse.
+        #
+        # Each run downloads into its own mktemp file next to $BINARY (same
+        # file system, so the mv is a rename), never a shared name: two
+        # wrappers starting together cannot truncate each other's download, and
+        # the bytes that are hashed are the bytes that are installed. mktemp
+        # also refuses an existing path, so a planted symlink is not followed.
         FAILURE=""
-        if ! curl -sL --max-time 300 "$URL" -o "${BINARY}.tmp" 2>/dev/null; then
-            FAILURE="download failed"
+        TMP_BINARY=""
+        if ! TMP_BINARY=$(mktemp "${INSTALL_DIR}/.${BINARY_NAME}.XXXXXX" 2>/dev/null) || [[ -z "$TMP_BINARY" ]]; then
+            TMP_BINARY=""
+            FAILURE="could not create a temporary file in $INSTALL_DIR"
         else
-            EXPECTED_SHA=$(curl -sL --max-time 30 "${URL}.sha256" 2>/dev/null \
+            # Sourced by the wrappers, which exec the binary afterwards; the
+            # trap covers an exit or a signal before the explicit cleanup.
+            trap 'rm -f "$TMP_BINARY" 2>/dev/null' EXIT
+            trap 'rm -f "$TMP_BINARY" 2>/dev/null; exit 130' INT
+            trap 'rm -f "$TMP_BINARY" 2>/dev/null; exit 143' TERM
+        fi
+        if [[ -z "$FAILURE" ]] && ! curl -sL --max-time 300 "$URL" -o "$TMP_BINARY" 2>/dev/null; then
+            FAILURE="download failed"
+        fi
+        if [[ -z "$FAILURE" ]]; then
+            SHA_RC=0
+            SHA_BODY=$(curl -sL --max-time 30 "${URL}.sha256" 2>/dev/null) || SHA_RC=$?
+            EXPECTED_SHA=$(printf '%s\n' "$SHA_BODY" \
                 | grep -oE '^[0-9a-fA-F]{64}' | head -1 | tr 'A-F' 'a-f')
-            if [[ -z "$EXPECTED_SHA" ]]; then
+            if [[ $SHA_RC -ne 0 ]]; then
+                FAILURE="could not fetch the published SHA-256 from ${URL}.sha256 (request failed or timed out, curl exit $SHA_RC)"
+            elif [[ -z "$EXPECTED_SHA" ]]; then
                 FAILURE="no published SHA-256 at ${URL}.sha256"
-            elif ! ACTUAL_SHA=$(shasum -a 256 < "${BINARY}.tmp" 2>/dev/null) || [[ -z "$ACTUAL_SHA" ]]; then
+            elif ! ACTUAL_SHA=$(shasum -a 256 < "$TMP_BINARY" 2>/dev/null) || [[ -z "$ACTUAL_SHA" ]]; then
                 FAILURE="could not compute the SHA-256 of the download (shasum failed)"
             elif [[ "${ACTUAL_SHA%% *}" != "$EXPECTED_SHA" ]]; then
                 FAILURE="download does not match its published SHA-256 (expected $EXPECTED_SHA, got ${ACTUAL_SHA%% *})"
+            elif ! chmod 755 "$TMP_BINARY" 2>/dev/null; then
+                FAILURE="could not make the verified download executable (chmod failed)"
+            elif ! mv -f "$TMP_BINARY" "$BINARY" 2>/dev/null; then
+                FAILURE="could not move the verified download into place at $BINARY (mv failed)"
             fi
         fi
 
+        [[ -n "$TMP_BINARY" ]] && rm -f "$TMP_BINARY" 2>/dev/null
+        trap - EXIT INT TERM
+
         if [[ -z "$FAILURE" ]]; then
-            chmod +x "${BINARY}.tmp"
-            mv "${BINARY}.tmp" "$BINARY"
             ACTUAL_VERSION=$(echo "$URL" | sed -nE 's|.*/releases/download/v?([^/]+)/.*|\1|p')
             echo "${ACTUAL_VERSION:-${DESIRED_VERSION:-unknown}}" > "$VERSION_FILE"
             echo "$BINARY_NAME: installed v${ACTUAL_VERSION:-${DESIRED_VERSION:-latest}} (SHA-256 verified)" >&2
         else
-            rm -f "${BINARY}.tmp" 2>/dev/null
             if [[ -x "$BINARY" ]]; then
                 echo "$BINARY_NAME: WARNING — $FAILURE, keeping existing binary" >&2
             else

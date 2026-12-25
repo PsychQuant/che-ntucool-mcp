@@ -8,6 +8,13 @@
   before replacing anything. A mismatch, a missing checksum, or a failed
   `shasum` keeps the existing binary, or exits 1 when there is none (#2).
   Test: `make test-plugin` (`scripts/test-ensure-binary.sh`).
+- Each run now downloads into its own `mktemp` file next to the binary instead
+  of a shared `<binary>.tmp`, so two wrappers starting together no longer make
+  each other refuse a good download or install bytes that were not hashed, and
+  a symlink at the old path is not followed. A failed `chmod` or `mv` is now a
+  refusal (no version recorded, no "verified" message), and a failed or
+  timed-out `.sha256` request is reported as such rather than as a missing
+  checksum (#2, review of PR #5).
 
 ## [0.3.0] - 2026-09-24
 
