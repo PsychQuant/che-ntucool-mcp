@@ -54,7 +54,7 @@ final class ArgumentParsingTests: XCTestCase {
     }
 
     func testQuizSetPublishedTakesABoolean() throws {
-        let cmd = try CheNtucool.parseAsRoot(["quiz", "set", "73971", "--published", "false", "--type", "practice_quiz"])
+        let cmd = try CheNtucool.parseAsRoot(["quiz", "set", "12345", "--published", "false", "--type", "practice_quiz"])
         let set = try XCTUnwrap(cmd as? QuizCommand.Set)
         XCTAssertEqual(set.published, false)
         XCTAssertEqual(set.type, "practice_quiz")

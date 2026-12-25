@@ -22,7 +22,7 @@ final class RecordingTransport: CanvasTransport, @unchecked Sendable {
 
 final class CourseSessionTests: XCTestCase {
     private let config = CourseConfig(
-        courseId: 64652, modules: ["W03": 900], timezone: "+08:00",
+        courseId: 12345, modules: ["W03": 900], timezone: "+08:00",
         quizOptionSets: ["nine": QuizMarkdownTests.nine]
     )
 
@@ -47,7 +47,7 @@ final class CourseSessionTests: XCTestCase {
         let s = session(t, gate: { asked.append($0) })
         _ = try await s.addURL(week: "W03", title: "投影片", url: "https://slides.example/w03", publish: false)
         XCTAssertEqual(t.writes.map(\.method), ["POST"])
-        XCTAssertEqual(t.writes[0].path, "courses/64652/modules/900/items")
+        XCTAssertEqual(t.writes[0].path, "courses/12345/modules/900/items")
         XCTAssertFalse(PublishGate.isStudentVisible(t.writes[0].body!))
         XCTAssertTrue(asked.allSatisfy { !$0.visible })
     }
@@ -66,7 +66,7 @@ final class CourseSessionTests: XCTestCase {
 
     func testEditingAPublishedQuizIsStudentVisibleEvenWithoutPublishedInBody() async throws {
         let t = RecordingTransport { m, p in
-            if m == "GET" && p == "courses/64652/quizzes/7" { return (200, #"{"id":7,"title":"Q","published":true}"#) }
+            if m == "GET" && p == "courses/12345/quizzes/7" { return (200, #"{"id":7,"title":"Q","published":true}"#) }
             return (200, #"{"id":7}"#)
         }
         var seen: [WriteRequest] = []
@@ -102,7 +102,7 @@ final class CourseSessionTests: XCTestCase {
     func testQuizBuildCreatesUnpublishedQuizQuestionsAndModuleItem() async throws {
         let t = RecordingTransport { m, p in
             if m == "GET" { return (200, p.hasSuffix("assignment_groups") ? #"[{"id":33,"name":"隨堂測驗"}]"# : "[]") }
-            if p == "courses/64652/quizzes" { return (200, #"{"id":77}"#) }
+            if p == "courses/12345/quizzes" { return (200, #"{"id":77}"#) }
             return (200, #"{"id":1}"#)
         }
         var seen: [WriteRequest] = []
@@ -121,14 +121,14 @@ final class CourseSessionTests: XCTestCase {
         XCTAssertEqual(quiz["points_possible"] as? Double, 0.4)
         XCTAssertEqual(quiz["lock_at"] as? String, "2026-09-30T11:55:00+08:00", "lock defaults to due")
 
-        let questionPosts = t.writes.filter { $0.path == "courses/64652/quizzes/77/questions" }
+        let questionPosts = t.writes.filter { $0.path == "courses/12345/quizzes/77/questions" }
         XCTAssertEqual(questionPosts.count, 2)
         let q2 = (questionPosts[1].body as! [String: Any])["question"] as! [String: Any]
         let weights = (q2["answers"] as! [[String: Any]]).map { $0["answer_weight"] as! Int }
         XCTAssertEqual(weights.filter { $0 == 100 }.count, 2)
 
         let item = t.writes.last!
-        XCTAssertEqual(item.path, "courses/64652/modules/900/items")
+        XCTAssertEqual(item.path, "courses/12345/modules/900/items")
         XCTAssertFalse(PublishGate.isStudentVisible(item.body!))
     }
 

@@ -85,10 +85,10 @@ final class CanvasAPIClientTransportTests: XCTestCase {
 
     func testTypedListCoursesIsAThinWrapper() async throws {
         let t = RoutingTransport()
-        t.routes["courses"] = CanvasResponse(status: 200, body: Data(#"[{"id":64652,"name":"普通心理學"}]"#.utf8), link: nil)
+        t.routes["courses"] = CanvasResponse(status: 200, body: Data(#"[{"id":12345,"name":"普通心理學"}]"#.utf8), link: nil)
         let client = CanvasAPIClient(transport: t)
         let courses = try await client.listCourses()
-        XCTAssertEqual(courses.first?.id, 64652)
+        XCTAssertEqual(courses.first?.id, 12345)
         XCTAssertEqual(t.calls.first?.query["per_page"], "50")
     }
 

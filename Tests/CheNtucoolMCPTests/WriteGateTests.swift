@@ -163,7 +163,7 @@ final class ForesayRenderingTests: XCTestCase {
     func testConfirmationCarriesScopeAndIrreversibility() {
         let out = Foresay.operationConfirmation(
             action: "post_grades",
-            target: "普通心理學 [PSY1007-13]",
+            target: "普通心理學 [DEMO1001-01]",
             parameters: ["assignment: 期中考 (id 12345)"],
             scope: "3 students",
             irreversibleBecause: "students are notified immediately",

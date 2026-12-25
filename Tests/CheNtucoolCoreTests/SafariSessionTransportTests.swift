@@ -57,7 +57,7 @@ final class SafariSessionTransportTests: XCTestCase {
     // is a course page; window 2 tab 1 is unrelated.
     private let tabs = """
     1\t1\t1\thttps://cool.ntu.edu.tw/
-    1\t2\t0\thttps://cool.ntu.edu.tw/courses/64652/modules
+    1\t2\t0\thttps://cool.ntu.edu.tw/courses/12345/modules
     2\t1\t1\thttps://example.com/
     2\t2\t0\thttps://cool.ntu.edu.tw/calendar
 

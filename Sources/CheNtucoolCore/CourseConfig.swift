@@ -5,11 +5,11 @@ import Foundation
 ///
 /// ```json
 /// {
-///   "course_id": 64652,
-///   "modules": { "W01": 946894, "W02": 946895 },
+///   "course_id": 12345,
+///   "modules": { "W01": 1001, "W02": 1002 },
 ///   "title_formats": { "quiz": "W{week} 隨堂測驗" },
 ///   "timezone": "+08:00",
-///   "expected_user_id": 12345
+///   "expected_user_id": 67890
 /// }
 /// ```
 ///
@@ -19,7 +19,7 @@ import Foundation
 /// exactly the eight-hour mistake the global CLAUDE.md warns about.
 public struct CourseConfig: Codable, Equatable, Sendable {
     public let courseId: Int
-    /// Week label → Canvas module id, e.g. `"W01": 946894`.
+    /// Week label → Canvas module id, e.g. `"W01": 1001`.
     public let modules: [String: Int]
     /// Optional title templates keyed by item kind; `{week}` is substituted.
     public let titleFormats: [String: String]?
