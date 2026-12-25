@@ -38,7 +38,8 @@ GOOD_SUM=$(sha256 "$WORK/fixtures/asset")
 #   fail       → the request fails or times out (curl exit 28, no body)
 # FAKE_ASSET_MODE says how the asset download goes:
 #   ok (default) → the whole file at once
-#   slow         → the first 8 bytes, then FAKE_DELAY seconds, then the rest
+#   slow         → the first 8 bytes, then creates $FAKE_MARK.started and
+#                  waits until $FAKE_GO exists, then the rest
 #   fail         → a few bytes, then curl exit 28 (timed out)
 # FAKE_SHA_DELAY, when set, is slept before <asset>.sha256 answers.
 cat > "$WORK/tools/curl" <<'EOF'
@@ -71,7 +72,12 @@ case "$url" in
     */releases/download/*)
         case "${FAKE_ASSET_MODE:-ok}" in
             ok)   emit < "$FAKE_ASSET_FILE" ;;
-            slow) { head -c 8 "$FAKE_ASSET_FILE"; sleep "$FAKE_DELAY"; tail -c +9 "$FAKE_ASSET_FILE"; } | emit ;;
+            slow) {
+                head -c 8 "$FAKE_ASSET_FILE"
+                : > "$FAKE_MARK.started"
+                n=0; while [[ ! -e "$FAKE_GO" && $n -lt 300 ]]; do sleep 0.1; n=$((n + 1)); done
+                tail -c +9 "$FAKE_ASSET_FILE"
+            } | emit ;;
             fail) head -c 8 "$FAKE_ASSET_FILE" | emit; exit 28 ;;
         esac ;;
     *) echo "fake curl: unexpected URL $url" >&2; exit 22 ;;
@@ -98,7 +104,7 @@ new_home() {
 }
 
 # run_wrapper <wrapper> <asset> <sha256 mode> [extra PATH dir]: runs in $H.
-# FAKE_ASSET_MODE, FAKE_DELAY and FAKE_SHA_DELAY pass through from the caller.
+# FAKE_ASSET_MODE, FAKE_MARK, FAKE_GO and FAKE_SHA_DELAY pass through from the caller.
 run_wrapper() {
     HOME="$H" PATH="${4:+$4:}$WORK/tools:/usr/bin:/bin" \
         FAKE_CURL_LOG="$WORK/curl.log" FAKE_VERSION="$VERSION" FAKE_ASSET="$2" \
@@ -183,12 +189,12 @@ for existing in no yes; do
 
     run_case "missing-$existing" "$CLI" che-ntucool missing "$existing"
     expect_refused "missing checksum, existing binary: $existing → refused" che-ntucool "$existing" \
-        "no published SHA-256" "request failed"
+        "no SHA-256 in the answer" "request failed"
 
     # The .sha256 request fails: say so, not that no checksum is published.
     run_case "shafail-$existing" "$CLI" che-ntucool fail "$existing"
     expect_refused "checksum request fails, existing binary: $existing → refused" che-ntucool "$existing" \
-        "could not fetch the published SHA-256" "no published SHA-256"
+        "could not fetch the published SHA-256" "no SHA-256 in the answer"
 
     # The asset download itself fails part way.
     FAKE_ASSET_MODE=fail run_case "dlfail-$existing" "$CLI" che-ntucool hash-only "$existing"
@@ -221,29 +227,82 @@ for existing in no yes; do
         "mv failed" "verified)"
 done
 
-# Two wrappers overlapping on a first install (row 1 of the PR #5 review): the
-# second starts while the first waits for <asset>.sha256 and while its own
-# download is still writing. With a shared temporary file the first hashes the
-# second's partial file and both refuse; each must install the good binary.
+# waits_for <file>: up to 30 s for <file> to exist.
+waits_for() {
+    local n=0
+    while [[ ! -e "$1" && $n -lt 300 ]]; do sleep 0.1; n=$((n + 1)); done
+    [[ -e "$1" ]]
+}
+
+# Two wrappers overlapping on a first install (row 1 of the PR #5 review): both
+# have a partial download on disk at the same time. B starts only once A's
+# download has begun, and neither finishes until B's has begun too (marker
+# files, not timing). With a shared temporary file one run hashes or installs
+# the other's bytes; each must install the good binary.
 new_home overlap che-ntucool no
-FAKE_ASSET_MODE=slow FAKE_DELAY=1 FAKE_SHA_DELAY=1 run_wrapper "$CLI" che-ntucool hash-only > "$WORK/overlap-a" &
+GO="$WORK/overlap.go"; rm -f "$GO" "$WORK/overlap-a.started" "$WORK/overlap-b.started"
+FAKE_ASSET_MODE=slow FAKE_MARK="$WORK/overlap-a" FAKE_GO="$GO" FAKE_SHA_DELAY=0.5 \
+    run_wrapper "$CLI" che-ntucool hash-only > "$WORK/overlap-a.out" &
 PID_A=$!
-sleep 1.5
-FAKE_ASSET_MODE=slow FAKE_DELAY=1 FAKE_SHA_DELAY=1 run_wrapper "$CLI" che-ntucool hash-only > "$WORK/overlap-b" &
+OVERLAP=yes
+waits_for "$WORK/overlap-a.started" || OVERLAP="A never started its download"
+FAKE_ASSET_MODE=slow FAKE_MARK="$WORK/overlap-b" FAKE_GO="$GO" FAKE_SHA_DELAY=0.5 \
+    run_wrapper "$CLI" che-ntucool hash-only > "$WORK/overlap-b.out" &
 PID_B=$!
+waits_for "$WORK/overlap-b.started" || OVERLAP="B never started its download"
+: > "$GO"
 wait $PID_A; RC_A=$?
 wait $PID_B; RC_B=$?
-OUT_A=$(cat "$WORK/overlap-a"); OUT_B=$(cat "$WORK/overlap-b")
-if [[ $RC_A -eq 0 && $RC_B -eq 0 \
+OUT_A=$(cat "$WORK/overlap-a.out"); OUT_B=$(cat "$WORK/overlap-b.out")
+DOWNLOADS=$(grep -c "/releases/download/v$VERSION/che-ntucool\$" "$WORK/curl.log")
+if [[ "$OVERLAP" == yes && "$DOWNLOADS" -eq 2 \
+      && $RC_A -eq 0 && $RC_B -eq 0 \
       && "$OUT_A" == *"new binary --probe"* && "$OUT_B" == *"new binary --probe"* \
+      && "$OUT_A" == *"(SHA-256 verified)"* && "$OUT_B" == *"(SHA-256 verified)"* \
       && "$OUT_A$OUT_B" != *WARNING* && "$OUT_A$OUT_B" != *ERROR* \
       && "$(sha256 "$H/bin/che-ntucool")" == "$GOOD_SUM" \
       && "$(cat "$H/bin/.che-ntucool.version" 2>/dev/null)" == "$VERSION" \
       && -z "$(leftovers che-ntucool)" ]]; then
-    pass "two overlapping first installs → both install the verified binary"
+    pass "two overlapping first installs → both download and install the verified binary"
 else
-    fail "two overlapping first installs → both install the verified binary" \
-        "A rc=$RC_A out=$(echo "$OUT_A" | tr '\n' '|') B rc=$RC_B out=$(echo "$OUT_B" | tr '\n' '|') left=$(leftovers che-ntucool)"
+    fail "two overlapping first installs → both download and install the verified binary" \
+        "overlap=$OVERLAP downloads=$DOWNLOADS A rc=$RC_A out=$(echo "$OUT_A" | tr '\n' '|') B rc=$RC_B out=$(echo "$OUT_B" | tr '\n' '|') left=$(leftovers che-ntucool)"
+fi
+
+# A run that was killed leaves its download behind (no trap, by design). The
+# next download removes this wrapper's own leftovers older than 60 minutes and
+# keeps a fresh one (a run still going) and anything else in ~/bin.
+new_home stale che-ntucool yes
+OLD=$(date -v-2H +%Y%m%d%H%M 2>/dev/null || date -d '2 hours ago' +%Y%m%d%H%M)
+for f in .che-ntucool.download.OLD1 .che-ntucool.download.OLD2 \
+         .CheNtucoolMCP.download.OLD3 .che-ntucool.OLD4 other-tool; do
+    echo x > "$H/bin/$f"; touch -t "$OLD" "$H/bin/$f"
+done
+echo x > "$H/bin/.che-ntucool.download.FRESH"
+OUT=$(run_wrapper "$CLI" che-ntucool hash-only); RC=$?
+LEFT=$(leftovers che-ntucool)
+want=".CheNtucoolMCP.download.OLD3 .che-ntucool.OLD4 .che-ntucool.download.FRESH other-tool"
+words_sorted() { printf '%s' "$1" | tr ' ' '\n' | grep -v '^$' | sort | tr '\n' ' ' | sed 's/ $//'; }
+got=$(words_sorted "$LEFT")
+want=$(words_sorted "$want")
+if [[ $RC -eq 0 && "$OUT" == *"new binary --probe"* && "$got" == "$want" ]]; then
+    pass "own downloads older than 60 min removed; fresh and unrelated files kept"
+else
+    fail "own downloads older than 60 min removed; fresh and unrelated files kept" \
+        "rc=$RC kept=[$got] want=[$want] out=$(echo "$OUT" | tr '\n' '|')"
+fi
+
+# ~/bin/<name> is a directory: refuse, never move the download into it.
+new_home dir che-ntucool no
+mkdir -p "$H/bin/che-ntucool"
+OUT=$(run_wrapper "$CLI" che-ntucool hash-only); RC=$?
+if [[ $RC -eq 1 && "$OUT" == *ERROR*"is a directory"* && "$OUT" != *"verified)"* \
+      && -z "$(find "$H/bin/che-ntucool" -mindepth 1)" && ! -e "$H/bin/.che-ntucool.version" \
+      && -z "$(leftovers che-ntucool)" ]]; then
+    pass "target is a directory → refused, nothing installed or recorded"
+else
+    fail "target is a directory → refused, nothing installed or recorded" \
+        "rc=$RC in-dir=$(find "$H/bin/che-ntucool" -mindepth 1 | tr '\n' ' ') left=$(leftovers che-ntucool) out=$(echo "$OUT" | tr '\n' '|')"
 fi
 
 # The MCP wrapper shares the same code path.

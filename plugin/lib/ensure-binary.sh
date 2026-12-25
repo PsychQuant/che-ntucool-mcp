@@ -79,17 +79,22 @@ if $NEED_DOWNLOAD; then
         # wrappers starting together cannot truncate each other's download, and
         # the bytes that are hashed are the bytes that are installed. mktemp
         # also refuses an existing path, so a planted symlink is not followed.
+        #
+        # No trap: a signal ends the run as it always did. A refusal removes
+        # its file below; a run that was killed leaves one, so before creating
+        # ours, remove this wrapper's own downloads older than 60 minutes (no
+        # download takes that long: curl gives up after 300 s).
         FAILURE=""
         TMP_BINARY=""
-        if ! TMP_BINARY=$(mktemp "${INSTALL_DIR}/.${BINARY_NAME}.XXXXXX" 2>/dev/null) || [[ -z "$TMP_BINARY" ]]; then
-            TMP_BINARY=""
-            FAILURE="could not create a temporary file in $INSTALL_DIR"
+        if [[ -d "$BINARY" ]]; then
+            FAILURE="$BINARY is a directory, not a file; remove or rename it"
         else
-            # Sourced by the wrappers, which exec the binary afterwards; the
-            # trap covers an exit or a signal before the explicit cleanup.
-            trap 'rm -f "$TMP_BINARY" 2>/dev/null' EXIT
-            trap 'rm -f "$TMP_BINARY" 2>/dev/null; exit 130' INT
-            trap 'rm -f "$TMP_BINARY" 2>/dev/null; exit 143' TERM
+            find "$INSTALL_DIR" -maxdepth 1 -type f -name ".${BINARY_NAME}.download.*" \
+                -mmin +60 -exec rm -f {} + 2>/dev/null || true
+            if ! TMP_BINARY=$(mktemp "${INSTALL_DIR}/.${BINARY_NAME}.download.XXXXXX" 2>/dev/null) || [[ -z "$TMP_BINARY" ]]; then
+                TMP_BINARY=""
+                FAILURE="could not create a temporary file in $INSTALL_DIR"
+            fi
         fi
         if [[ -z "$FAILURE" ]] && ! curl -sL --max-time 300 "$URL" -o "$TMP_BINARY" 2>/dev/null; then
             FAILURE="download failed"
@@ -102,7 +107,9 @@ if $NEED_DOWNLOAD; then
             if [[ $SHA_RC -ne 0 ]]; then
                 FAILURE="could not fetch the published SHA-256 from ${URL}.sha256 (request failed or timed out, curl exit $SHA_RC)"
             elif [[ -z "$EXPECTED_SHA" ]]; then
-                FAILURE="no published SHA-256 at ${URL}.sha256"
+                # curl without -f exits 0 on an HTTP error (404, 429, 5xx), so
+                # an answer with no digest in it may be any of these.
+                FAILURE="no SHA-256 in the answer from ${URL}.sha256 (not published, or an HTTP error)"
             elif ! ACTUAL_SHA=$(shasum -a 256 < "$TMP_BINARY" 2>/dev/null) || [[ -z "$ACTUAL_SHA" ]]; then
                 FAILURE="could not compute the SHA-256 of the download (shasum failed)"
             elif [[ "${ACTUAL_SHA%% *}" != "$EXPECTED_SHA" ]]; then
@@ -115,14 +122,13 @@ if $NEED_DOWNLOAD; then
         fi
 
         [[ -n "$TMP_BINARY" ]] && rm -f "$TMP_BINARY" 2>/dev/null
-        trap - EXIT INT TERM
 
         if [[ -z "$FAILURE" ]]; then
             ACTUAL_VERSION=$(echo "$URL" | sed -nE 's|.*/releases/download/v?([^/]+)/.*|\1|p')
             echo "${ACTUAL_VERSION:-${DESIRED_VERSION:-unknown}}" > "$VERSION_FILE"
             echo "$BINARY_NAME: installed v${ACTUAL_VERSION:-${DESIRED_VERSION:-latest}} (SHA-256 verified)" >&2
         else
-            if [[ -x "$BINARY" ]]; then
+            if [[ -f "$BINARY" && -x "$BINARY" ]]; then
                 echo "$BINARY_NAME: WARNING — $FAILURE, keeping existing binary" >&2
             else
                 echo "$BINARY_NAME: ERROR — $FAILURE. Install manually: https://github.com/$REPO/releases" >&2

@@ -12,9 +12,15 @@
   of a shared `<binary>.tmp`, so two wrappers starting together no longer make
   each other refuse a good download or install bytes that were not hashed, and
   a symlink at the old path is not followed. A failed `chmod` or `mv` is now a
-  refusal (no version recorded, no "verified" message), and a failed or
-  timed-out `.sha256` request is reported as such rather than as a missing
-  checksum (#2, review of PR #5).
+  refusal (no version recorded, no "verified" message), and so is a binary
+  path that is a directory. A failed or timed-out `.sha256` request is
+  reported as such; an answer with no digest in it is reported as "not
+  published, or an HTTP error", since `curl` without `-f` cannot tell a 404
+  from a 429 or 5xx (#2, review of PR #5).
+- No signal trap: a signal ends a download as before. The temporary file is
+  named `.<binary>.download.XXXXXX`; a refusal removes it, and each download
+  first removes that wrapper's own such files older than 60 minutes, which a
+  run that was killed leaves behind (#2, round 2 review of PR #5).
 
 ## [0.3.0] - 2026-09-24
 
