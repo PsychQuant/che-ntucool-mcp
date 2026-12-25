@@ -29,17 +29,27 @@ session to get the new version.
 
 ## Setup
 
-Normally nothing to store: log in to NTU COOL in Safari, and requests use that
-session. The first time, turn on 開發 → 允許 Apple Events 執行 JavaScript in
-Safari, and allow the Automation prompt macOS shows. A Canvas token in the
-macOS keychain is optional. Details are in the top-level README, under
-[Credentials](../README.md#credentials).
+Normally nothing to store: log in to NTU COOL in Safari and keep that tab open;
+requests use its session. The first time, turn on 開發 → 允許 Apple Events 執行
+JavaScript in Safari, and allow the Automation prompt macOS shows. A Canvas
+token in the macOS keychain is optional. Details are in the top-level README,
+under [Credentials](../README.md#credentials).
 
-While the `ntucool-canvas` skill is active, Claude can use the read and preview
-tools, and the `che-ntucool` command, without asking you each time. The two
-tools that write, `post_grades` and `post_announcement`, are not on that list.
-A command that changes something students can see also needs
-`COOL_ALLOW_PUBLISH=1` and `--yes`.
+### What runs without asking
+
+When the `ntucool-canvas` skill is invoked, and until your next message, Claude
+can use these without a permission prompt:
+
+- the MCP tools that read or preview. What they return includes the course's
+  roster, submissions and grades.
+- every `che-ntucool` command. Some of them write: they create and change
+  unpublished quizzes, assignments and module items. A command that changes
+  something students can see also needs `COOL_ALLOW_PUBLISH=1` and `--yes`.
+  Do not keep that variable set in your shell or settings: with it set, Claude
+  could run such a command without a prompt.
+
+The two MCP tools that write, `post_grades` and `post_announcement`, are not
+included.
 
 ## What's in here
 
