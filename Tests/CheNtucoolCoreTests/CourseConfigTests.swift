@@ -23,15 +23,15 @@ final class CourseConfigTests: XCTestCase {
     func testDecodesFullConfig() throws {
         let path = try write("""
         {
-          "course_id": 64652,
-          "modules": { "W01": 946894, "W02": 946895 },
+          "course_id": 12345,
+          "modules": { "W01": 1001, "W02": 1002 },
           "title_formats": { "quiz": "W{week} 隨堂測驗", "slides": "W{week} 投影片" },
           "timezone": "+08:00"
         }
         """)
         let config = try CourseConfig.load(explicitPath: path, environment: [:], cwd: "/nonexistent")
-        XCTAssertEqual(config.courseId, 64652)
-        XCTAssertEqual(config.modules["W01"], 946894)
+        XCTAssertEqual(config.courseId, 12345)
+        XCTAssertEqual(config.modules["W01"], 1001)
         XCTAssertEqual(config.titleFormats?["quiz"], "W{week} 隨堂測驗")
         XCTAssertEqual(config.timezone, "+08:00")
     }

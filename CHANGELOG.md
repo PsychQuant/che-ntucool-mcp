@@ -178,7 +178,7 @@ the binaries:
   them, so a read-only one no longer makes every start download again (#8).
 
 ### Verified
-- `che-ntucool state` against course 64652 matches the output of the script the
+- `che-ntucool state` against a live course matches the output of the script the
   maintainer used before it, item for item (17 modules, 47 items, 16
   discussions, 13 quizzes, 15 assignments, 3 files). Run in September 2026 with
   a local build.

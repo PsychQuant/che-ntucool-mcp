@@ -5,7 +5,7 @@ import XCTest
 final class SafariOriginAndIdentityPinTests: XCTestCase {
     private let tabs = """
     1\t1\t1\thttps://cool.ntu.edu.tw/
-    1\t2\t0\thttps://cool.ntu.edu.tw/courses/64652/modules
+    1\t2\t0\thttps://cool.ntu.edu.tw/courses/12345/modules
     2\t2\t0\thttps://cool.ntu.edu.tw/calendar
 
     """

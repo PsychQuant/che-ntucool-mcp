@@ -5,9 +5,9 @@ final class CanvasAPIClientTests: XCTestCase {
     func testCourseDecodingIgnoresUnknownFields() throws {
         let json = """
         {
-            "id": 64652,
+            "id": 12345,
             "name": "普通心理學 General Psychology",
-            "course_code": "普通心理學 (PSY1007-13)",
+            "course_code": "普通心理學 (DEMO1001-01)",
             "workflow_state": "available",
             "enrollment_term_id": 46,
             "unrelated_field_canvas_might_add_later": "ignored"
@@ -15,7 +15,7 @@ final class CanvasAPIClientTests: XCTestCase {
         """.data(using: .utf8)!
 
         let course = try JSONDecoder().decode(CanvasCourse.self, from: json)
-        XCTAssertEqual(course.id, 64652)
+        XCTAssertEqual(course.id, 12345)
         XCTAssertEqual(course.workflowState, "available")
     }
 
