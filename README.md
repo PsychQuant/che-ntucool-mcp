@@ -129,14 +129,14 @@ make install                     # install dev build to ~/bin
 make release-signed VERSION=vX.Y.Z   # signed, notarized, universal binary + GitHub Release
 ```
 
-#### Signing & Notarization (optional — not functionally required)
+#### Signing & Notarization (required for a release, optional for forks and local builds)
 
-> **Note on scope**: che-ntucool only makes outbound HTTPS calls to the Canvas
-> API — it does not touch any TCC-gated macOS API (EventKit, AppleEvents, Photos,
-> etc.), so signing is not functionally required for this project to work. It's
-> applied for Gatekeeper cleanliness and consistency with the rest of the
-> `che-*-mcp` family, whose shared `che-mcps-notary` keychain profile this
-> project reuses.
+> **Note on scope**: without a working token, both binaries drive Safari through
+> `/usr/bin/osascript`, which needs macOS Automation permission. Release binaries
+> use the hardened runtime, so both entitlements files declare
+> `com.apple.security.automation.apple-events`; keep that entry. Signing is also
+> there for Gatekeeper, and for consistency with the rest of the `che-*-mcp`
+> family, whose shared `che-mcps-notary` keychain profile this project reuses.
 
 Release binaries are signed with a Developer ID Application certificate and notarized via Apple's `notarytool`, matching the rest of the `che-*-mcp` family's release process.
 
@@ -168,14 +168,31 @@ Release binaries are signed with a Developer ID Application certificate and nota
 
 **Per-release flow**:
 
-```bash
-make release-signed     # builds → signs + notarizes → packages
-gh release create vX.Y.Z <path-to-binary> [<path-to-mcpb>] --notes "..."
-```
+1. Set the new version in `Sources/CheNtucoolMCP/Server.swift` and
+   `mcpb/manifest.json`, and give it a `## [X.Y.Z]` section in `CHANGELOG.md`.
+   That section becomes the release notes. Merge this into `main`. Leave the
+   plugin's version alone for now.
+2. From a clean checkout whose `HEAD` is `origin/main`, in a terminal (it asks
+   `Proceed? [y/N]` once):
 
-`make release-signed` runs `scripts/release.sh` with `REQUIRE_CODESIGN=1` so missing prerequisites fail-fast. After universal binary creation, `scripts/sign-and-notarize.sh` performs codesign + notarization. Notarization typically takes 1–15 minutes (`notarytool submit --wait` blocks until Apple finishes).
+   ```bash
+   make release-signed VERSION=vX.Y.Z
+   ```
 
-**Verification** after build (run all three to confirm end-to-end):
+   This publishes the release: it builds both binaries, signs and notarizes them,
+   packages the `.mcpb`, pushes the tag, creates the GitHub release and uploads
+   everything. Do not run `gh release create` yourself.
+3. Check that the release has `CheNtucoolMCP`, `che-ntucool`, and a `.sha256` for
+   each. The plugin's launchers refuse to install a binary without one.
+4. Only now raise the plugin: `version` and `binary_version` in
+   `plugin/.claude-plugin/plugin.json`, and `version` in
+   `.claude-plugin/marketplace.json`. In the other order, people get a plugin
+   whose binary does not exist yet. Someone who has the plugin gets a change to
+   it only when `version` goes up, even if the binaries stay the same.
+
+`make release-signed` runs `scripts/release.sh` with `REQUIRE_CODESIGN=1` so missing prerequisites fail-fast. After universal binary creation, `scripts/sign-and-notarize.sh` performs codesign + notarization, once per binary. Notarization typically takes 1–15 minutes each (`notarytool submit --wait` blocks until Apple finishes).
+
+**Verification** after build (run all three, on both binaries, to confirm end-to-end):
 
 ```bash
 # 1. Signature properties (cert + hardened runtime + team ID)
@@ -228,7 +245,7 @@ make install               # installs ad-hoc to ~/bin (dev only)
 
 **Known limitation — no stapling**: `stapler staple` does not support raw Mach-O binaries (only `.app` / `.pkg` / `.dmg` bundles). After notarization, Gatekeeper will online-check the binary on first launch instead of reading a stapled ticket. End users behind air-gapped networks may see "cannot verify developer" warnings; one launch with network resolves it (Apple caches the verdict). Mitigation: `xcrun stapler staple` on a future `.pkg` wrapper if needed.
 
-**Upgrade trap (if shipping over an existing install)**: If users have an older version of `CheNtucoolMCP` already installed (e.g. ad-hoc signed prior version), they should `rm -f` the old binary before replacing it. macOS caches code-signature hashes per-inode; copying a new binary over an inode held open by a still-running old process leaves a stale cache that causes the kernel to kill the new binary on exec with "load code signature error 2". The `Makefile install:` target and the user-facing install instructions both use `rm -f` defensively.
+**Upgrade trap (if shipping over an existing install)**: If users have an older version of `CheNtucoolMCP` already installed (e.g. ad-hoc signed prior version), they should `rm -f` the old binary before replacing it. macOS caches code-signature hashes per-inode; copying a new binary over an inode held open by a still-running old process leaves a stale cache that causes the kernel to kill the new binary on exec with "load code signature error 2". The `Makefile install:` target uses `rm -f` for this, and the plugin's launchers move a new file into place.
 
 **Troubleshooting**:
 

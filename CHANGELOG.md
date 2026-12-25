@@ -1,54 +1,22 @@
 # Changelog
 
-## [Unreleased]
-
-### Fixed
-- `plugin/lib/ensure-binary.sh` (both wrappers) now checks a downloaded binary
-  against the `<asset>.sha256` that `scripts/release.sh` publishes next to it,
-  before replacing anything. A mismatch, a missing checksum, or a failed
-  `shasum` keeps the existing binary, or exits 1 when there is none (#2).
-  Test: `make test-plugin` (`scripts/test-ensure-binary.sh`).
-- Each run now downloads into its own `mktemp` file next to the binary instead
-  of a shared `<binary>.tmp`, so two wrappers starting together no longer make
-  each other refuse a good download or install bytes that were not hashed, and
-  a symlink at the old path is not followed. A failed `chmod` or `mv` is now a
-  refusal (no version recorded, no "verified" message), and so is a binary
-  path that is a directory (#2, review of PR #5).
-- No signal trap: a signal ends a download as before. The temporary file is
-  named `.<binary>.download.XXXXXX`; a refusal removes it. A run that was
-  killed leaves it behind, so each run that looks for a release first removes
-  that wrapper's own such files older than 30 minutes, and the shared
-  `<binary>.tmp` that earlier versions left (#2, #13).
-- When the version the plugin wants cannot be installed and there is a binary
-  to run, the wrappers no longer look it up and download it again at every
-  start. The try is recorded in `~/bin/.<binary>.attempt`; until an hour later
-  the binary that is there runs without any network request, then the first
-  start tries again, so a version released meanwhile is installed. Another
-  version in `plugin.json`, or no binary at all, is tried at once. If the
-  latest release is what is already installed, it is not downloaded again
-  (#8).
-- `~/bin/.CheNtucoolMCP.runtime.json` names the version that runs, not the one
-  the plugin wants. The SessionStart hook, which looks at the server started
-  last, stops it only when starting it again would run another binary, and
-  leaves it alone when the wanted version was tried, or is being tried, and is
-  not installed (#9).
-- An HTTP error during the download is reported as a failed download, not as a
-  checksum that does not match, and one for the `.sha256` as a checksum that
-  could not be fetched; both with `curl`'s exit code. A binary path that is a
-  directory is refused also when the recorded version matches (#13).
-- The wrappers replace their state files in `~/bin` instead of writing into
-  them, so a read-only one no longer makes every start download again.
-  Tests: `make test-plugin` also runs `scripts/test-session-start.sh`.
-
-## [0.3.0] - 2026-09-24
+## [0.3.0] - 2026-12-25
 
 The plugin is now **che-ntucool**: a command-line client alongside the MCP
 server, over one shared Canvas library (PsychQuant/che-ntucool-mcp#1).
 
+This release publishes the binaries. Plugin version 0.3.0 has been in the
+marketplace since 2026-10-18, but without them: its `che-ntucool` command could
+not be installed, and its MCP server was still the one from 0.2.2. The plugin
+version that goes with these binaries is **0.3.1**.
+
+Several commands have not been run against the real NTU COOL yet. See "Not yet
+tried against the real NTU COOL" below before using them on a live course.
+
 ### Upgrading
 
-The plugin and its marketplace were renamed, so the old install does not update
-in place:
+**From 0.2.x.** The plugin and its marketplace were renamed, so the old plugin
+does not update in place. Remove the old one first, then install the new one:
 
 ```
 claude plugin uninstall che-ntucool-mcp@che-ntucool-mcp
@@ -57,9 +25,52 @@ claude plugin marketplace add PsychQuant/che-ntucool-mcp
 claude plugin install che-ntucool@che-ntucool
 ```
 
-The MCP binary keeps its name (`CheNtucoolMCP`) so existing macOS permission
-grants stay valid. The GitHub repository keeps its name until it is renamed
-separately; the download URL works either way.
+**From plugin 0.3.0.**
+
+```
+claude plugin marketplace update che-ntucool
+claude plugin update che-ntucool@che-ntucool
+```
+
+In both cases, start a new Claude Code session afterwards. The MCP server and
+the CLI each download their binary the first time they start.
+
+After an upgrade from 0.2.x the MCP tools have a new prefix,
+`mcp__plugin_che-ntucool_ntucool__` instead of
+`mcp__plugin_che-ntucool-mcp_ntucool__`; change permission rules that name the
+old one.
+
+The MCP binary keeps its name (`CheNtucoolMCP`), and so does the GitHub
+repository for now.
+
+### Not yet tried against the real NTU COOL
+
+These have been run against a real course, on the maintainer's Mac, through a
+logged-in Safari tab, with a local build: `che-ntucool state` and
+`che-ntucool enroll`. Both only read. `quiz build --dry-run` has read two real
+quiz files; it does not connect.
+
+For the following there is no record of a run against the real site:
+
+- Everything in the CLI that writes: `module add-url`, `module publish`,
+  `quiz build` without `--dry-run`, `quiz update-question`, `quiz set`,
+  `assignment create`, `assignment set`, `announce post`, `announce edit`.
+  Three of these, `module publish`, `quiz update-question` and
+  `assignment set`, have no automated test either.
+- These reads: `quiz list`, `assignment groups`, `assignment list`,
+  `announce list`.
+- The MCP server of this version, both with a token and through Safari.
+- The CLI with a keychain token, and the switch to Safari when NTU COOL rejects
+  the token.
+- Refusing another account with `expected_user_id` or
+  `NTUCOOL_EXPECTED_USER_ID`. Automated tests cover it.
+- The signed binaries of this release. The runs above used a local build.
+
+When you use one of these for the first time, try it on something students
+cannot see, and look at the result in NTU COOL.
+
+"Manually issued tokens expire after about an hour" is what we saw in September
+2026. We have not confirmed it (#4).
 
 ### Added
 - `che-ntucool` CLI (on the Bash tool's PATH via the plugin's `bin/`):
@@ -75,7 +86,8 @@ separately; the download URL works either way.
   rejects it (manual tokens expire after about an hour), requests ride a
   logged-in Safari tab on cool.ntu.edu.tw. Used by both the CLI and the MCP
   server. The session owner is logged; `expected_user_id` /
-  `NTUCOOL_EXPECTED_USER_ID` refuses any other account.
+  `NTUCOOL_EXPECTED_USER_ID` refuses any other account. The desktop bundle's
+  description and privacy text describe it too.
 - `com.apple.security.automation.apple-events` entitlement on both binaries.
 
 ### Safety
@@ -96,10 +108,45 @@ separately; the download URL works either way.
   (inside `tell application "Safari"`, `tab` is Safari's tab class), so the
   Safari path could never find a COOL tab. Found in the live acceptance run.
 
+The rest are in the plugin's launcher and SessionStart hook, so they come with
+plugin 0.3.1 and not with the binaries:
+
+- A downloaded binary is checked against the `<asset>.sha256` published next to
+  it before anything is replaced. A mismatch, a missing checksum, or a failed
+  `shasum` keeps the existing binary, or exits 1 when there is none (#2).
+- Each run downloads into its own temporary file next to the binary instead of
+  a shared `<binary>.tmp`, so two launchers starting together no longer spoil
+  each other's download, and a symlink at the old path is not followed. A
+  failed `chmod` or `mv` is a refusal, and so is a binary path that is a
+  directory (#2).
+- A refused download removes its temporary file. A run that was killed leaves
+  it behind (`.<binary>.download.XXXXXX`), so each run that looks for a release
+  first removes what is older than 30 minutes: that launcher's own such files,
+  and the shared `<binary>.tmp` of earlier versions (#2, #13).
+- When the version the plugin wants cannot be installed and there is a binary
+  to run, the launchers no longer look it up and download it again at every
+  start. The try is recorded in `~/bin/.<binary>.attempt`; until an hour later
+  the binary that is there runs without any network request, then the first
+  start tries again, so a version released meanwhile is installed. Another
+  version in `plugin.json`, or no binary at all, is tried at once. If the
+  latest release is what is already installed, it is not downloaded again
+  (#8).
+- `~/bin/.CheNtucoolMCP.runtime.json` names the version that runs, not the one
+  the plugin wants. The SessionStart hook, which looks at the server started
+  last, stops it only when starting it again would run another binary, and
+  leaves it alone when the wanted version was tried, or is being tried, and is
+  not installed (#9).
+- An HTTP error during the download is reported as a failed download, not as a
+  checksum that does not match, and one for the `.sha256` as a checksum that
+  could not be fetched; both with `curl`'s exit code (#13).
+- The launchers replace their state files in `~/bin` instead of writing into
+  them, so a read-only one no longer makes every start download again (#8).
+
 ### Verified
 - `che-ntucool state` against course 64652 matches `cool_build.py state`
   item for item (17 modules, 47 items, 16 discussions, 13 quizzes, 15
-  assignments, 3 files).
+  assignments, 3 files). Run in September 2026 with a local build.
+- The launchers: `make test-plugin`, against a stand-in for GitHub.
 
 ## [0.2.2] - 2026-08-19
 
