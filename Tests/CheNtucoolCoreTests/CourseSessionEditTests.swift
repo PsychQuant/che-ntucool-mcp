@@ -135,7 +135,7 @@ final class CourseSessionEditTests: XCTestCase {
         if let name { fields.append(#""question_name":"\#(name)""#) }
         if let position { fields.append(#""position":\#(position)"#) }
         if let points { fields.append(#""points_possible":\#(points)"#) }
-        if let group { fields.append(#""quiz_group_id":\#(group)"#) }
+        fields.append(#""quiz_group_id":\#(group.map(String.init) ?? "null")"#)
         return "{\(fields.joined(separator: ","))}"
     }
 
@@ -205,6 +205,7 @@ final class CourseSessionEditTests: XCTestCase {
             ("position only: another number", list(question(53, "第 3 題", position: 2))),
             ("position only: another number, full width", list(question(53, "第３題", position: 2))),
             ("position only: another number in Chinese", list(question(53, "第三題", position: 2))),
+            ("a question set's name", list(question(53, "第 2 題組", position: 2))),
             ("position only: no number", list(question(53, "Question", position: 2))),
             ("position only: no name", list(question(53, nil, position: 2))),
         ] {
@@ -219,7 +220,7 @@ final class CourseSessionEditTests: XCTestCase {
         let questions = list(question(52, "第 2 題", position: 1), question(51, "第 1 題", position: 2))
         await assertStops(2, questions: questions, "swapped") {
             let text = $0.localizedDescription
-            return text.contains("沒有更新") && text.contains("題名改成「第 2 題」")
+            return text.contains("沒有更新") && text.contains("題名以「第 2 題」開頭") && text.contains("沒有別的題目")
                 && text.contains("id 52「第 2 題」（位置 1）") && text.contains("id 51「第 1 題」（位置 2）")
         }
     }

@@ -43,7 +43,7 @@ public enum CourseSessionError: Error, LocalizedError, Equatable {
         case .unexpectedResponse(let what): return "Canvas 回應格式不符：\(what)"
         case .questionMismatch(let quiz, let number, let candidates):
             return "測驗 \(quiz) 的第 \(number) 題對不準，沒有更新。題名或位置對到的有：\(candidates.joined(separator: "、"))。"
-                + "請到 COOL 核對：把要改的那一題的題名改成「第 \(number) 題」、題序也對上之後再試，或直接在 COOL 改這一題"
+                + "要改的那一題題名以「第 \(number) 題」開頭，而且沒有別的題目同名或在位置 \(number)，才能更新。請到 COOL 調整題名或題序後再試，或直接在 COOL 改這一題"
         case .unknownPoints(let quiz, let number):
             return "讀不到測驗 \(quiz) 第 \(number) 題原本的配分，沒有更新。請用 --points-each 指定這一題的配分再試"
         case .publishedUnexpectedly(let kind, let id):
@@ -327,7 +327,7 @@ public final class CourseSession {
                         detail: "原本：\(oldText ?? "（讀不到題幹）")\n換成：\(q.html)")
     }
 
-    /// The one question named "第 N 題". Stops when another question is at
+    /// The one question whose name starts with "第 N 題". Stops when another question is at
     /// position N, when two have that name, and when only the position says N:
     /// after a reorder that can be any question. Text blocks are not questions,
     /// and a question in a group is counted within its group, so neither counts.
@@ -342,10 +342,11 @@ public final class CourseSession {
         return only
     }
 
-    /// 3 for "第 3 題", also when someone typed it as "第3題（修正）".
+    /// 3 for a name that starts with "第 3 題", such as "第3題（修正）", but not
+    /// for the question set "第 3 題組".
     private static func numberInName(_ question: [String: Any]) -> Int? {
         guard let name = question["question_name"] as? String,
-              let r = name.range(of: #"^\s*第\s*\d+\s*題"#, options: .regularExpression) else { return nil }
+              let r = name.range(of: #"^\s*第\s*\d+\s*題(?!組)"#, options: .regularExpression) else { return nil }
         return Int(name[r].filter(\.isNumber))
     }
 

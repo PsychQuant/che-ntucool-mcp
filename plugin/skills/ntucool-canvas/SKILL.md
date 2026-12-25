@@ -72,14 +72,18 @@ Course settings come from `--config`, `$CHE_NTUCOOL_CONFIG`, or `./ntucool.json`
 | Announcements | `che-ntucool announce list / post FILE.md / edit ID FILE.md` |
 | Roster counts | `che-ntucool enroll [--append-csv 115-1/cool_enrollment.csv]` |
 
-`quiz update-question` replaces the question named `第 N 題` on COOL. It stops
-and writes nothing when another question is at position N (someone reordered the
-quiz), when two have that name, when only the position matches (the question
-there has another name), or when COOL does not say how many points the question
-has. Do not work around that: tell the user which questions it listed, or ask
-them for the points to pass with `--points-each`. Before writing it prints which
-question is replaced, the start of its old text, and whether its points change;
-check that line and tell the user.
+`quiz update-question` replaces the question on COOL whose name starts with
+`第 N 題`. It stops and writes nothing when another question is at position N
+(someone reordered the quiz), when two have that name, when only the position
+matches (the question there has another name), or when `--points-each` is not
+given and COOL does not say how many points the question has. Do not work around
+that: tell the user which questions it listed, or ask them for the points.
+
+It compares numbers, not content. If questions were added, removed or reordered
+in the markdown file since the quiz was built, question N there is another
+question: do not use this command. For an unpublished quiz it does not ask: it
+prints which question it replaces, the start of the old text, and whether the
+points change, and writes. Tell the user what that line says.
 
 Times without an offset are read in the config's `timezone` (Taipei) and always
 sent with an explicit offset.

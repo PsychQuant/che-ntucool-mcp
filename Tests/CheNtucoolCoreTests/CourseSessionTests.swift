@@ -124,6 +124,7 @@ final class CourseSessionTests: XCTestCase {
         let questionPosts = t.writes.filter { $0.path == "courses/12345/quizzes/77/questions" }
         XCTAssertEqual(questionPosts.count, 2)
         let q2 = (questionPosts[1].body as! [String: Any])["question"] as! [String: Any]
+        XCTAssertEqual(q2["position"] as? Int, 2)
         let weights = (q2["answers"] as! [[String: Any]]).map { $0["answer_weight"] as! Int }
         XCTAssertEqual(weights.filter { $0 == 100 }.count, 2)
 
