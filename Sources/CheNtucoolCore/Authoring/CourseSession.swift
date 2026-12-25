@@ -18,6 +18,11 @@ public enum CourseSessionError: Error, LocalizedError, Equatable {
     case unknownOptionSet(String, known: [String])
     case notFound(String)
     case unexpectedResponse(String)
+    /// The name "第 N 題" and the position N do not single out one question on
+    /// COOL. Nothing was written; `candidates` describes what matched.
+    case questionMismatch(quiz: Int, number: Int, candidates: [String])
+    /// No points were given and COOL's answer has none to keep. Nothing was written.
+    case unknownPoints(quiz: Int, number: Int)
     /// Created with `published: false` but Canvas reports it published. It
     /// has already been unpublished again; the error says so loudly because
     /// students may have seen it in between.
@@ -36,6 +41,11 @@ public enum CourseSessionError: Error, LocalizedError, Equatable {
             return "ntucool.json 的 quiz_option_sets 沒有「\(name)」；已知：\(known.sorted().joined(separator: ", "))"
         case .notFound(let what): return "找不到 \(what)"
         case .unexpectedResponse(let what): return "Canvas 回應格式不符：\(what)"
+        case .questionMismatch(let quiz, let number, let candidates):
+            return "測驗 \(quiz) 的第 \(number) 題對不準：題名與位置沒有指到同一題，沒有更新。對到的有：\(candidates.joined(separator: "、"))。"
+                + "請到 COOL 核對題序與題名，一致之後再試，或直接在 COOL 改這一題"
+        case .unknownPoints(let quiz, let number):
+            return "讀不到測驗 \(quiz) 第 \(number) 題原本的配分，沒有更新。請用 --points-each 指定這一題的配分再試"
         case .publishedUnexpectedly(let kind, let id):
             return "\(kind) \(id) 建立時要求未發布，Canvas 卻回報已發布；已立即取消發布並確認，但學生可能在這之間看到。請到 COOL 確認"
         case .unpublishFailed(let kind, let id):
@@ -225,13 +235,16 @@ public final class CourseSession {
         return options
     }
 
-    private func questionBody(_ q: QuizMarkdown.Question, options: [String], pointsEach: Double) throws -> [String: Any] {
+    /// `position` nil leaves the position out of the request.
+    private func questionBody(_ q: QuizMarkdown.Question, options: [String], pointsEach: Double, position: Int?) throws -> [String: Any] {
         let answers = try QuizMarkdown.answerWeights(answer: q.answer, options: options)
-        return ["question": [
+        var question: [String: Any] = [
             "question_name": "第 \(q.number) 題", "question_text": q.html,
-            "question_type": "multiple_choice_question", "points_possible": pointsEach, "position": q.number,
+            "question_type": "multiple_choice_question", "points_possible": pointsEach,
             "answers": answers.map { ["answer_text": $0.text, "answer_weight": $0.weight] },
-        ]]
+        ]
+        if let position { question["position"] = position }
+        return ["question": question]
     }
 
     /// Creates the quiz unpublished, its questions, and its module item.
@@ -239,7 +252,7 @@ public final class CourseSession {
     public func buildQuiz(_ spec: QuizBuildSpec) async throws -> Int {
         let options = try options(spec.optionSet)
         let parsed = try QuizMarkdown.parse(spec.markdown)
-        let bodies = try parsed.questions.map { try questionBody($0, options: options, pointsEach: spec.pointsEach) }
+        let bodies = try parsed.questions.map { try questionBody($0, options: options, pointsEach: spec.pointsEach, position: $0.number) }
         let moduleID = try moduleID(week: spec.week)
 
         if let dup = try await quizzes().first(where: { $0["title"] as? String == spec.title }), let id = dup["id"] as? Int {
@@ -285,23 +298,60 @@ public final class CourseSession {
                         summary: "把「\(title)」放進模組 \(moduleID)")
     }
 
-    /// Replace one question's text and answers from the markdown file.
-    public func updateQuestion(quizID: Int, number: Int, markdown: String, optionSet: String, pointsEach: Double) async throws {
+    /// Replace one question's text and answers from the markdown file. Its
+    /// position stays, and so do its points unless `pointsEach` is given. Stops
+    /// before writing when it is unclear which question is meant, or what its
+    /// points are now.
+    public func updateQuestion(quizID: Int, number: Int, markdown: String, optionSet: String, pointsEach: Double?) async throws {
         let quiz = try await getObject("\(course)/quizzes/\(quizID)")
         let parsed = try QuizMarkdown.parse(markdown)
         guard let q = parsed.questions.first(where: { $0.number == number }) else {
             throw CourseSessionError.notFound("測驗檔第 \(number) 題")
         }
-        let body = try questionBody(q, options: try options(optionSet), pointsEach: pointsEach)
+        let options = try options(optionSet)
         let existing = try await client.paginate(path: "\(course)/quizzes/\(quizID)/questions")
-        guard let qid = existing.first(where: {
-            $0["position"] as? Int == number || $0["question_name"] as? String == "第 \(number) 題"
-        })?["id"] as? Int else { throw CourseSessionError.notFound("測驗 \(quizID) 的第 \(number) 題") }
-        try await write("PUT", "\(course)/quizzes/\(quizID)/questions/\(qid)", body: body,
+        let current = try Self.question(number, in: existing, quizID: quizID)
+        guard let qid = current["id"] as? Int else { throw CourseSessionError.unexpectedResponse("question id") }
+
+        let oldPoints = current["points_possible"] as? Double
+        guard let points = pointsEach ?? oldPoints else { throw CourseSessionError.unknownPoints(quiz: quizID, number: number) }
+        let pointsNote = points == oldPoints ? "配分 \(Self.pointsText(points)) 不變"
+            : "配分 \(oldPoints.map(Self.pointsText) ?? "讀不到") → \(Self.pointsText(points))"
+
+        try await write("PUT", "\(course)/quizzes/\(quizID)/questions/\(qid)",
+                        body: try questionBody(q, options: options, pointsEach: points, position: current["position"] as? Int),
                         targetPublished: quiz["published"] as? Bool == true,
-                        summary: "更新測驗 \(quizID) 第 \(number) 題（答案 \(q.answer)）",
-                        detail: q.html)
+                        summary: "更新測驗 \(quizID) 第 \(number) 題（答案 \(q.answer)，\(pointsNote)），換掉 \(Self.describe(current))",
+                        detail: "原本：\(current["question_text"] as? String ?? "（讀不到題幹）")\n換成：\(q.html)")
     }
+
+    /// The one question that is number `number`: its name says so ("第 N 題"),
+    /// or it is at position N, and nothing else in the quiz is. A position alone
+    /// is not enough when the name there says another number, or it is a text block.
+    private static func question(_ number: Int, in existing: [[String: Any]], quizID: Int) throws -> [String: Any] {
+        let matches = existing.filter { numberInName($0) == number || $0["position"] as? Int == number }
+        guard let only = matches.first else { throw CourseSessionError.notFound("測驗 \(quizID) 的第 \(number) 題") }
+        let named = numberInName(only)
+        let isAnother = named == nil ? only["question_type"] as? String == "text_only_question" : named != number
+        guard matches.count == 1, !isAnother else {
+            throw CourseSessionError.questionMismatch(quiz: quizID, number: number, candidates: matches.map(describe))
+        }
+        return only
+    }
+
+    /// 3 for "第 3 題", also when someone typed it as "第3題（修正）".
+    private static func numberInName(_ question: [String: Any]) -> Int? {
+        guard let name = question["question_name"] as? String,
+              let r = name.range(of: #"^\s*第\s*\d+\s*題"#, options: .regularExpression) else { return nil }
+        return Int(name[r].filter(\.isNumber))
+    }
+
+    private static func describe(_ question: [String: Any]) -> String {
+        let position = (question["position"] as? Int).map(String.init) ?? "讀不到"
+        return "id \(question["id"] ?? "?")「\(question["question_name"] as? String ?? "")」（位置 \(position)）"
+    }
+
+    private static func pointsText(_ points: Double) -> String { String(format: "%g", points) }
 
     /// PUT arbitrary quiz fields (times, limit, type, points, published).
     public func setQuiz(id: Int, fields: [String: Any]) async throws {

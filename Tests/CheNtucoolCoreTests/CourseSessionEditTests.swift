@@ -124,14 +124,40 @@ final class CourseSessionEditTests: XCTestCase {
 
     private let quiz = "courses/12345/quizzes/7"
 
-    private func updateQuestion(_ number: Int, _ s: CourseSession) async throws {
-        try await s.updateQuestion(quizID: 7, number: number, markdown: QuizMarkdownTests.sample, optionSet: "nine", pointsEach: 0.5)
+    private func updateQuestion(_ number: Int, points: Double? = nil, _ s: CourseSession) async throws {
+        try await s.updateQuestion(quizID: 7, number: number, markdown: QuizMarkdownTests.sample, optionSet: "nine", pointsEach: points)
     }
 
-    func testUpdateQuestionReplacesTheQuestionAtThatPosition() async throws {
-        let t = transport(quiz, published: false, questions: #"[{"id":51,"position":1},{"id":52,"position":2}]"#)
+    /// A question as COOL lists it. `points` is raw JSON; nil leaves the field out.
+    private func question(_ id: Int, _ name: String?, position: Int?, points: String? = "1", type: String = "multiple_choice_question") -> String {
+        var fields = [#""id":\#(id)"#, #""question_type":"\#(type)""#, #""question_text":"<p>原本的題幹 \#(id)</p>""#]
+        if let name { fields.append(#""question_name":"\#(name)""#) }
+        if let position { fields.append(#""position":\#(position)"#) }
+        if let points { fields.append(#""points_possible":\#(points)"#) }
+        return "{\(fields.joined(separator: ","))}"
+    }
+
+    private func list(_ questions: String...) -> String { "[\(questions.joined(separator: ","))]" }
+
+    /// Expects the update to stop before anything is confirmed or sent.
+    private func assertStops(
+        _ number: Int, points: Double? = nil, questions: String, _ what: String,
+        file: StaticString = #filePath, line: UInt = #line, _ check: (CourseSessionError) -> Bool
+    ) async {
+        let t = transport(quiz, published: false, questions: questions)
+        do {
+            try await updateQuestion(number, points: points, session(t, gate: { _ in XCTFail("\(what): nothing to confirm", file: file, line: line) }))
+            XCTFail("\(what): expected it to stop", file: file, line: line)
+        } catch let e as CourseSessionError {
+            XCTAssertTrue(check(e), "\(what): \(e)", file: file, line: line)
+        } catch { XCTFail("\(what): \(error)", file: file, line: line) }
+        XCTAssertTrue(t.writes.isEmpty, what, file: file, line: line)
+    }
+
+    func testUpdateQuestionReplacesTheQuestionWithThatNameAndPosition() async throws {
+        let t = transport(quiz, published: false, questions: list(question(51, "第 1 題", position: 1), question(52, "第 2 題", position: 2)))
         var asked: [WriteRequest] = []
-        try await updateQuestion(2, session(t, gate: { asked.append($0) }))
+        try await updateQuestion(2, points: 0.5, session(t, gate: { asked.append($0) }))
         XCTAssertEqual(t.writes.map(\.method), ["PUT"])
         XCTAssertEqual(t.writes.map(\.path), ["courses/12345/quizzes/7/questions/52"])
         let q = try object(XCTUnwrap(t.writes.first), "question")
@@ -146,19 +172,88 @@ final class CourseSessionEditTests: XCTestCase {
         XCTAssertEqual(asked.map(\.visible), [false], "nobody sees an unpublished quiz")
     }
 
-    func testUpdateQuestionFindsTheQuestionByNameWhenItHasNoPosition() async throws {
-        let t = transport(quiz, published: false, questions: #"[{"id":51,"question_name":"第 1 題"},{"id":52,"question_name":"第 2 題"}]"#)
-        try await updateQuestion(2, session(t, gate: { _ in }))
-        XCTAssertEqual(t.writes.map(\.path), ["courses/12345/quizzes/7/questions/52"])
+    /// Enough of a match: the name with no position, and the position when the
+    /// name does not say which question it is.
+    func testUpdateQuestionFindsTheQuestionByNameOrByPositionAlone() async throws {
+        for (what, target) in [
+            ("name only", question(52, "第 2 題", position: nil)),
+            ("name, and no question at that position", question(52, "第 2 題", position: 5)),
+            ("name typed by hand", question(52, "第2題（修正）", position: 2)),
+            ("position, no name", question(52, nil, position: 2)),
+            ("position, a name without a number", question(52, "Question", position: 2)),
+        ] {
+            let t = transport(quiz, published: false, questions: list(question(51, "第 1 題", position: nil), target))
+            try await updateQuestion(2, session(t, gate: { _ in }))
+            XCTAssertEqual(t.writes.map(\.path), ["courses/12345/quizzes/7/questions/52"], what)
+        }
+    }
+
+    func testUpdateQuestionDoesNotMoveTheQuestion() async throws {
+        for (position, sent) in [(5, 5), (nil, nil)] as [(Int?, Int?)] {
+            let t = transport(quiz, published: false, questions: list(question(52, "第 2 題", position: position)))
+            try await updateQuestion(2, session(t, gate: { _ in }))
+            XCTAssertEqual(try object(XCTUnwrap(t.writes.first), "question")["position"] as? Int, sent)
+        }
+    }
+
+    func testUpdateQuestionStopsWhenNameAndPositionDisagree() async {
+        for (what, questions) in [
+            ("two questions swapped", list(question(52, "第 2 題", position: 1), question(51, "第 1 題", position: 2))),
+            ("swapped, listed the other way", list(question(51, "第 1 題", position: 2), question(52, "第 2 題", position: 1))),
+            ("a text block in front", list(question(50, "說明", position: 1, type: "text_only_question"),
+                                      question(51, "第 1 題", position: 2), question(52, "第 2 題", position: 3))),
+            ("two with that name", list(question(52, "第 2 題", position: 2), question(53, "第 2 題", position: 3))),
+            ("two at that position", list(question(52, nil, position: 2), question(53, nil, position: 2))),
+            ("only the position, and the name is another number", list(question(53, "第 3 題", position: 2))),
+            ("the same, typed by hand", list(question(53, "第3題（修正）", position: 2))),
+            ("only the position, and it is a text block", list(question(50, "說明", position: 2, type: "text_only_question"))),
+        ] {
+            await assertStops(2, questions: questions, what) {
+                guard case .questionMismatch(quiz: 7, number: 2, _) = $0 else { return false }
+                return true
+            }
+        }
+    }
+
+    func testTheMismatchMessageNamesTheQuestions() async {
+        let questions = list(question(52, "第 2 題", position: 1), question(51, "第 1 題", position: 2))
+        await assertStops(2, questions: questions, "swapped") {
+            let text = $0.localizedDescription
+            return text.contains("沒有更新") && text.contains("id 52「第 2 題」（位置 1）") && text.contains("id 51「第 1 題」（位置 2）")
+        }
+    }
+
+    func testUpdateQuestionKeepsThePointsUnlessGiven() async throws {
+        for (points, given, sent, shown) in [
+            ("1", nil, 1, "配分 1 不變"), ("2.5", nil, 2.5, "配分 2.5 不變"), ("0", nil, 0, "配分 0 不變"),
+            ("1", 0.5, 0.5, "配分 1 → 0.5"), ("1", 1, 1, "配分 1 不變"), (nil, 0.5, 0.5, "配分 讀不到 → 0.5"),
+        ] as [(String?, Double?, Double, String)] {
+            let t = transport(quiz, published: false, questions: list(question(52, "第 2 題", position: 2, points: points)))
+            var asked: [WriteRequest] = []
+            try await updateQuestion(2, points: given, session(t, gate: { asked.append($0) }))
+            XCTAssertEqual(try object(XCTUnwrap(t.writes.first), "question")["points_possible"] as? Double, sent, shown)
+            let firstLine = try XCTUnwrap(asked.first?.preview.split(separator: "\n").first)
+            XCTAssertTrue(firstLine.contains(shown), "\(firstLine) should say \(shown)")
+        }
+    }
+
+    func testUpdateQuestionStopsWhenThePointsCannotBeRead() async {
+        for points in [nil, "null", #""1""#] as [String?] {
+            await assertStops(2, questions: list(question(52, "第 2 題", position: 2, points: points)), "points \(points ?? "left out")") {
+                $0 == .unknownPoints(quiz: 7, number: 2) && $0.localizedDescription.contains("--points-each")
+            }
+        }
     }
 
     func testUpdateQuestionInAPublishedQuizNeedsConfirmation() async throws {
-        let questions = #"[{"id":51,"position":1}]"#
+        let questions = list(question(51, "第 1 題", position: 1))
         var asked: [WriteRequest] = []
         try await updateQuestion(1, session(transport(quiz, published: true, questions: questions), gate: { asked.append($0) }))
         XCTAssertEqual(asked.map(\.visible), [true])
         let preview = try XCTUnwrap(asked.first).preview
-        XCTAssertTrue(preview.contains("第 1 題（答案 ⑤）"))
+        XCTAssertTrue(preview.contains("第 1 題（答案 ⑤"))
+        XCTAssertTrue(preview.contains("換掉 id 51「第 1 題」（位置 1）"), "the preview says which question goes")
+        XCTAssertTrue(preview.contains("原本的題幹 51"), "the preview shows the old text")
         XCTAssertTrue(preview.contains("嗅覺退化"), "the preview shows the new text")
         XCTAssertFalse(preview.contains("answer_weight"), "the question as text, not the request body")
 
@@ -170,14 +265,10 @@ final class CourseSessionEditTests: XCTestCase {
     func testUpdateQuestionNotFoundSendsNothing() async {
         // 3 is not in the markdown file; 2 is, but the quiz on COOL has only question 1.
         for number in [3, 2] {
-            let t = transport(quiz, published: false, questions: #"[{"id":51,"position":1,"question_name":"第 1 題"}]"#)
-            do {
-                try await updateQuestion(number, session(t, gate: { _ in XCTFail("question \(number): nothing to confirm") }))
-                XCTFail("expected notFound for question \(number)")
-            } catch let e as CourseSessionError {
-                guard case .notFound = e else { return XCTFail("question \(number): \(e)") }
-            } catch { XCTFail("question \(number): \(error)") }
-            XCTAssertTrue(t.writes.isEmpty, "question \(number)")
+            await assertStops(number, questions: list(question(51, "第 1 題", position: 1)), "question \(number)") {
+                guard case .notFound = $0 else { return false }
+                return true
+            }
         }
     }
 

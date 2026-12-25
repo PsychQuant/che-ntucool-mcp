@@ -66,11 +66,19 @@ Course settings come from `--config`, `$CHE_NTUCOOL_CONFIG`, or `./ntucool.json`
 | Publish a module / item | `che-ntucool module publish W03 [--item ID] [--off]` |
 | Check a quiz file offline | `che-ntucool quiz build --file W03/測驗.md --week W03 --title … --options nine --dry-run` |
 | Build the quiz (unpublished) | same without `--dry-run`, plus `--unlock/--due/--time-limit/--group` |
-| Fix one question | `che-ntucool quiz update-question QUIZ N --file … --options nine` |
+| Fix one question | `che-ntucool quiz update-question QUIZ N --file … --options nine` (keeps its points; `--points-each` changes them) |
 | Times, type, publish | `che-ntucool quiz set QUIZ --due 2026-09-30T11:55 --type practice_quiz --published false` |
 | Assignments | `che-ntucool assignment groups / list / create / set` |
 | Announcements | `che-ntucool announce list / post FILE.md / edit ID FILE.md` |
 | Roster counts | `che-ntucool enroll [--append-csv 115-1/cool_enrollment.csv]` |
+
+`quiz update-question` replaces the question that is both named `第 N 題` and at
+position N on COOL; one of the two is enough when nothing contradicts it. If they point
+at different questions (someone reordered the quiz on COOL), or COOL does not
+say how many points the question has, it stops and writes nothing. Do not work
+around that: tell the user which questions it listed, or ask them for the points
+to pass with `--points-each`. Before writing it prints which question is
+replaced and whether its points change; check that line and tell the user.
 
 Times without an offset are read in the config's `timezone` (Taipei) and always
 sent with an explicit offset.
