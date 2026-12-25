@@ -8,6 +8,11 @@
 # is alive, SIGTERM (then SIGKILL after grace) so Claude Code respawns the MCP
 # via the wrapper, picking up the new binary.
 #
+# Not killed: a server that runs what is on disk while the wrapper already
+# tried the version the plugin wants (~/bin/.<binary>.attempt) and could not
+# install it. Starting it again would run the same binary (#9); the wrapper of
+# a later session tries again.
+#
 # No first-run TCC/FDA assist here (unlike che-apple-mail-mcp) — this server
 # makes only outbound HTTPS calls, nothing to grant permission for.
 #
@@ -36,6 +41,11 @@ PLUGIN_VERSION=$(jq -r '.binary_version // .version // ""' "$PLUGIN_JSON" 2>/dev
 [ -z "$PLUGIN_VERSION" ] && exit 0
 
 [ "$RUNTIME_VERSION" = "$PLUGIN_VERSION" ] && exit 0
+
+DISK_VERSION=$(tr -d '[:space:]' 2>/dev/null < "$INSTALL_DIR/.${BINARY_NAME}.version")
+TRIED_VERSION=""
+{ read -r TRIED_VERSION _ < "$INSTALL_DIR/.${BINARY_NAME}.attempt"; } 2>/dev/null
+[ "$RUNTIME_VERSION" = "${DISK_VERSION:-unknown}" ] && [ "$TRIED_VERSION" = "$PLUGIN_VERSION" ] && exit 0
 
 PID=$(jq -r '.pid // empty' "$RUNTIME_FILE" 2>/dev/null)
 [ -z "$PID" ] && exit 0

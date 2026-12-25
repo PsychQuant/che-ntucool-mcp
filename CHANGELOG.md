@@ -13,14 +13,30 @@
   each other refuse a good download or install bytes that were not hashed, and
   a symlink at the old path is not followed. A failed `chmod` or `mv` is now a
   refusal (no version recorded, no "verified" message), and so is a binary
-  path that is a directory. A failed or timed-out `.sha256` request is
-  reported as such; an answer with no digest in it is reported as "not
-  published, or an HTTP error", since `curl` without `-f` cannot tell a 404
-  from a 429 or 5xx (#2, review of PR #5).
+  path that is a directory (#2, review of PR #5).
 - No signal trap: a signal ends a download as before. The temporary file is
-  named `.<binary>.download.XXXXXX`; a refusal removes it, and each download
-  first removes that wrapper's own such files older than 60 minutes, which a
-  run that was killed leaves behind (#2, round 2 review of PR #5).
+  named `.<binary>.download.XXXXXX`; a refusal removes it. A run that was
+  killed leaves it behind, so each run that looks for a release first removes
+  that wrapper's own such files older than 60 minutes, and the shared
+  `<binary>.tmp` that earlier versions left (#2, #13).
+- When the version the plugin wants cannot be installed and there is a binary
+  to run, the wrappers no longer look it up and download it again at every
+  start. The try is recorded in `~/bin/.<binary>.attempt`; until an hour later
+  the binary that is there runs without any network request, then the first
+  start tries again, so a version released meanwhile is installed. Another
+  version in `plugin.json`, or no binary at all, is tried at once. If the
+  latest release is what is already installed, it is not downloaded again
+  (#8).
+- `~/bin/.CheNtucoolMCP.runtime.json` names the version that runs, not the one
+  the plugin wants, so the SessionStart hook stops a server that still runs an
+  old binary after the new one was installed. It leaves a server alone when
+  the wanted version was tried and could not be installed: starting it again
+  would run the same binary (#9).
+- An HTTP error during the download is reported as a failed download with
+  `curl`'s exit code, not as a checksum that does not match, and so is one for
+  the `.sha256`. A binary path that is a directory is refused also when the
+  recorded version matches (#13).
+  Tests: `make test-plugin` also runs `scripts/test-session-start.sh`.
 
 ## [0.3.0] - 2026-09-24
 

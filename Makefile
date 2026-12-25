@@ -12,6 +12,7 @@ test:
 # Plugin wrapper download/verification (lib/ensure-binary.sh), no network.
 test-plugin:
 	bash scripts/test-ensure-binary.sh
+	bash scripts/test-session-start.sh
 
 clean:
 	swift package clean
