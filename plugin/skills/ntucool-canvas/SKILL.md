@@ -91,10 +91,13 @@ which is intended: do not look for a way around it.
 
 `quiz update-question` replaces the question on COOL whose name starts with
 `第 N 題`. It stops and writes nothing when another question is at position N
-(someone reordered the quiz), when two have that name, when only the position
-matches (the question there has another name), or when `--points-each` is not
-given and COOL does not say how many points the question has. Do not work around
-that: tell the user which questions it listed, or ask them for the points.
+(someone reordered the quiz), when more than one name starts that way, when only
+the position matches (the name there starts differently), or when
+`--points-each` is not given and COOL does not say how many points the question
+has. Do not work around that: tell the user which questions it listed, or ask
+them for the points. When more than one name starts with `第 N 題`, the user can
+rename the other one on COOL so that it does not: `（舊）第 N 題` works,
+`第 N 題（舊）` still stops. `第 N 題組` does not count as question N.
 
 It compares numbers, not content. If questions were added, removed or reordered
 in the markdown file since the quiz was built, question N there is another

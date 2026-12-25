@@ -23,9 +23,11 @@
 - **`quiz update-question` could overwrite another question** when the quiz had
   been reordered on COOL. It took the first question that had either the number
   as its position or `第 N 題` as its name. Now it goes by the name, and stops,
-  writing nothing, when another question is at that position, when two questions
-  have the name, or when only the position matches. The name of a question
-  has to start with `第 N 題` (#27).
+  writing nothing, when another question is at that position, when more than one
+  name starts with `第 N 題`, or when only the position matches. The question to
+  replace has to have a name that starts with `第 N 題`; another one that also
+  does has to be renamed so that it does not, for example `（舊）第 N 題`, not
+  `第 N 題（舊）` (#27, #30).
 - **`quiz update-question` set the question to 0.2 points** unless
   `--points-each` was given. Now it keeps the points the question has, and stops
   when COOL does not say what they are (#28).

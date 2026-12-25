@@ -181,6 +181,7 @@ final class CourseSessionEditTests: XCTestCase {
         for (what, questions) in [
             ("no position", list(other, question(52, "第 2 題", position: nil))),
             ("no question at that position", list(other, question(52, "第 2 題", position: 5))),
+            ("another one renamed as the message says", list(question(52, "第 2 題", position: 2), question(53, "（舊）第 2 題", position: 3))),
             ("typed by hand", list(other, question(52, "第2題（修正）", position: 5))),
             ("a group member at that position", list(question(60, "Question", position: 2, group: 9), question(52, "第 2 題", position: 3))),
             ("a text block with that name", list(question(50, "第 2 題說明", position: 1, type: "text_only_question"),
@@ -201,6 +202,8 @@ final class CourseSessionEditTests: XCTestCase {
             ("a text block in front", list(question(50, "說明", position: 1, type: "text_only_question"),
                                       question(51, "第 1 題", position: 2), question(52, "第 2 題", position: 3))),
             ("two with that name", list(question(52, "第 2 題", position: 2), question(53, "第 2 題", position: 3))),
+            ("one of the two renamed, but it still starts that way", list(question(52, "第 2 題", position: 2),
+                                                                          question(53, "第 2 題（舊）", position: 3))),
             ("two at that position", list(question(52, "第 2 題", position: 2), question(53, "Question", position: 2))),
             ("position only: another number", list(question(53, "第 3 題", position: 2))),
             ("position only: another number, full width", list(question(53, "第３題", position: 2))),
@@ -220,7 +223,8 @@ final class CourseSessionEditTests: XCTestCase {
         let questions = list(question(52, "第 2 題", position: 1), question(51, "第 1 題", position: 2))
         await assertStops(2, questions: questions, "swapped") {
             let text = $0.localizedDescription
-            return text.contains("沒有更新") && text.contains("題名以「第 2 題」開頭") && text.contains("沒有別的題目")
+            return text.contains("沒有更新") && text.contains("題名要以「第 2 題」開頭") && text.contains("其他題目的題名不能這樣開頭")
+                && text.contains("「（舊）第 2 題」可以，「第 2 題（舊）」不行") && text.contains("也不能在位置 2")
                 && text.contains("id 52「第 2 題」（位置 1）") && text.contains("id 51「第 1 題」（位置 2）")
         }
     }

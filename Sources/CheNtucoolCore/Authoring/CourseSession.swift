@@ -43,7 +43,8 @@ public enum CourseSessionError: Error, LocalizedError, Equatable {
         case .unexpectedResponse(let what): return "Canvas 回應格式不符：\(what)"
         case .questionMismatch(let quiz, let number, let candidates):
             return "測驗 \(quiz) 的第 \(number) 題對不準，沒有更新。題名或位置對到的有：\(candidates.joined(separator: "、"))。"
-                + "要改的那一題題名以「第 \(number) 題」開頭，而且沒有別的題目同名或在位置 \(number)，才能更新。請到 COOL 調整題名或題序後再試，或直接在 COOL 改這一題"
+                + "要改的那一題，題名要以「第 \(number) 題」開頭；其他題目的題名不能這樣開頭"
+                + "（改成「（舊）第 \(number) 題」可以，「第 \(number) 題（舊）」不行），也不能在位置 \(number)。請到 COOL 調整後再試，或直接在 COOL 改這一題"
         case .unknownPoints(let quiz, let number):
             return "讀不到測驗 \(quiz) 第 \(number) 題原本的配分，沒有更新。請用 --points-each 指定這一題的配分再試"
         case .publishedUnexpectedly(let kind, let id):
@@ -328,7 +329,7 @@ public final class CourseSession {
     }
 
     /// The one question whose name starts with "第 N 題". Stops when another question is at
-    /// position N, when two have that name, and when only the position says N:
+    /// position N, when two names start that way, and when only the position says N:
     /// after a reorder that can be any question. Text blocks are not questions,
     /// and a question in a group is counted within its group, so neither counts.
     private static func question(_ number: Int, in existing: [[String: Any]], quizID: Int) throws -> [String: Any] {
