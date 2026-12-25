@@ -3,7 +3,8 @@
 # Release a new version of che-ntucool-mcp end-to-end:
 #   1. Sanity checks (clean tree, tag not already present, CHANGELOG entry exists,
 #      manifest version matches)
-#   2. Build universal (arm64 + x86_64) release binary
+#   2. Build universal (arm64 + x86_64) release binaries, and check that both
+#      report the version being released
 #   3. Sign + notarize (gated — see below)
 #   4. Package .mcpb around the signed binary
 #   5. Create git tag on HEAD, push, create GitHub release, upload assets
@@ -148,6 +149,20 @@ ARCHS="$(lipo -archs "$BINARY_PATH")"
 
 BINARY_SIZE="$(ls -lh "$BINARY_PATH" | awk '{print $5}')"
 info "Universal binaries built: $BINARY_PATH ($BINARY_SIZE), $CLI_PATH ($(ls -lh "$CLI_PATH" | awk '{print $5}')), archs: $ARCHS"
+
+# Ask the binaries themselves, so that a version string nobody raised, or a stale
+# build, stops here and not in a published release. No stdin: a binary that reads
+# it would take the answer to the question below.
+check_version() {
+    local name="$1" got status=0
+    got="$("$DIST_DIR/$name" --version </dev/null)" || status=$?
+    [[ $status -eq 0 ]] || die "$name --version failed (exit $status, output '$got')."
+    [[ "$got" == "$VERSION_NO_V" ]] || die "$name reports '$got', releasing '$VERSION_NO_V'.
+        Set the version in Sources/CheNtucoolCore/Version.swift."
+}
+check_version "$BINARY_NAME"
+check_version "$CLI_NAME"
+info "Both binaries report $VERSION_NO_V."
 
 # ---- Confirm with user -------------------------------------------------------
 

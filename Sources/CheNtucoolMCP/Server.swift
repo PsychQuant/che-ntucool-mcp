@@ -8,7 +8,7 @@ import CheNtucoolCore
 /// verification that established this is safe/possible, and #18 for the tracking
 /// issue this project implements.
 class NtucoolMCPServer {
-    private let server: Server
+    let server: Server
     private let transport: StdioTransport
 
     /// Keychain account used to look up the Personal Access Token. Overridable via
@@ -87,7 +87,7 @@ class NtucoolMCPServer {
         self.transportLadder = Self.makeTransport(keychainAccount: keychainAccount)
         self.server = Server(
             name: "che-ntucool-mcp",
-            version: "0.3.0",
+            version: CheNtucoolVersion.current,
             instructions: Self.serverInstructions,
             capabilities: .init(tools: .init()),
             // Strict mode is correct on its own terms (the spec requires clients

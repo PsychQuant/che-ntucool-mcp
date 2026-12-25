@@ -126,6 +126,8 @@ claude mcp add --scope user --transport stdio che-ntucool-mcp -- ~/bin/CheNtucoo
 ```bash
 swift build
 swift test
+make test-plugin    # download wrappers and SessionStart hook
+make test-release   # release script, up to its confirmation question
 ```
 
 ## Release Process (for maintainers)
@@ -175,10 +177,11 @@ Release binaries are signed with a Developer ID Application certificate and nota
 
 **Per-release flow**:
 
-1. Set the new version in `Sources/CheNtucoolMCP/Server.swift` and
+1. Set the new version in `Sources/CheNtucoolCore/Version.swift` and
    `mcpb/manifest.json`, and give it a `## [X.Y.Z]` section in `CHANGELOG.md`.
    That section becomes the release notes. Merge this into `main`. Leave the
-   plugin's version alone for now.
+   plugin's version alone for now. The release script stops before signing when
+   a built binary's `--version` is not the version being released.
 2. After `git fetch`, from a clean checkout whose `HEAD` is `origin/main`, in a
    terminal (it asks `Proceed? [y/N]` once):
 

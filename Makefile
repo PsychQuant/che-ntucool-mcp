@@ -1,7 +1,7 @@
 BINARY_NAME := CheNtucoolMCP
 ENTITLEMENTS := Sources/CheNtucoolMCP/Entitlements.plist
 
-.PHONY: build test test-plugin clean verify-developer-id install install-signed release-signed
+.PHONY: build test test-plugin test-release clean verify-developer-id install install-signed release-signed
 
 build:
 	swift build
@@ -13,6 +13,11 @@ test:
 test-plugin:
 	bash scripts/test-ensure-binary.sh
 	bash scripts/test-session-start.sh
+
+# scripts/release.sh up to its confirmation question, with stand-ins for the
+# compiler, codesign and gh.
+test-release:
+	bash scripts/test-release.sh
 
 clean:
 	swift package clean
