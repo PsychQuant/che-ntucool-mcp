@@ -8,7 +8,17 @@ description: |
   announcement from an announcements/*.md file, check enrollment, see who has
   submitted, or enter grades.
 allowed-tools:
-  - Bash(che-ntucool:*)
+  - Bash(che-ntucool state)
+  - Bash(che-ntucool state --json)
+  - Bash(che-ntucool quiz list)
+  - Bash(che-ntucool quiz list --json)
+  - Bash(che-ntucool assignment groups)
+  - Bash(che-ntucool assignment groups --json)
+  - Bash(che-ntucool assignment list)
+  - Bash(che-ntucool assignment list --json)
+  - Bash(che-ntucool announce list)
+  - Bash(che-ntucool announce list --json)
+  - Bash(che-ntucool quiz build --dry-run *)
   - mcp__plugin_che-ntucool_ntucool__list_courses
   - mcp__plugin_che-ntucool_ntucool__list_assignments
   - mcp__plugin_che-ntucool_ntucool__list_announcements
@@ -64,13 +74,20 @@ Course settings come from `--config`, `$CHE_NTUCOOL_CONFIG`, or `./ntucool.json`
 | Everything, with publish state | `che-ntucool state` (`--json` for machine output) |
 | Link in a week's module | `che-ntucool module add-url --week W03 --title … --url …` |
 | Publish a module / item | `che-ntucool module publish W03 [--item ID] [--off]` |
-| Check a quiz file offline | `che-ntucool quiz build --file W03/測驗.md --week W03 --title … --options nine --dry-run` |
+| Check a quiz file offline | `che-ntucool quiz build --dry-run --file W03/測驗.md --week W03 --title … --options nine` |
 | Build the quiz (unpublished) | same without `--dry-run`, plus `--unlock/--due/--time-limit/--group` |
 | Fix one question | `che-ntucool quiz update-question QUIZ N --file … --options nine` (keeps its points; `--points-each` changes them) |
 | Times, type, publish | `che-ntucool quiz set QUIZ --due 2026-09-30T11:55 --type practice_quiz --published false` |
 | Assignments | `che-ntucool assignment groups / list / create / set` |
 | Announcements | `che-ntucool announce list / post FILE.md / edit ID FILE.md` |
 | Roster counts | `che-ntucool enroll [--append-csv 115-1/cool_enrollment.csv]` |
+
+From when this skill is invoked until the user's next message, these run without
+asking: `state`, `quiz list`, `assignment groups`, `assignment list` and
+`announce list`, written exactly like that or with `--json` after it (any other
+option, such as `--config`, makes them ask); and `quiz build --dry-run …` with
+`--dry-run` first and any options after it. Every other command asks first,
+which is intended: do not look for a way around it.
 
 `quiz update-question` replaces the question on COOL whose name starts with
 `第 N 題`. It stops and writes nothing when another question is at position N

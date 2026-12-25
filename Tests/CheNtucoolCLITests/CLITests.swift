@@ -101,6 +101,43 @@ final class DryRunTests: XCTestCase {
     }
 }
 
+/// What the plugin's skill lets Claude use without asking (#24).
+final class SkillAllowedToolsTests: XCTestCase {
+    private func allowedTools() throws -> [String] {
+        let repo = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        let skill = try String(contentsOf: repo.appendingPathComponent("plugin/skills/ntucool-canvas/SKILL.md"), encoding: .utf8)
+        let frontmatter = try XCTUnwrap(skill.components(separatedBy: "\n---\n").first)
+        let list = try XCTUnwrap(frontmatter.components(separatedBy: "\nallowed-tools:\n").last)
+        return list.components(separatedBy: "\n").map { $0.trimmingCharacters(in: .whitespaces) }
+    }
+
+    /// Every command here only reads, whatever options follow it. `enroll` is
+    /// left out because `enroll --append-csv` writes a file. The one rule with a
+    /// `*` has --dry-run before it: at the end, "… # --dry-run" would match and
+    /// write. The MCP tools are the ones that read or preview.
+    func testOnlyReadingIsAllowed() throws {
+        let reads = ["state", "quiz list", "assignment groups", "assignment list", "announce list"]
+        let tools = ["list_courses", "list_assignments", "list_announcements", "list_submissions", "list_files",
+                     "list_enrollments", "preview_grade_change", "preview_announcement"]
+        let expected = reads.flatMap { ["- Bash(che-ntucool \($0))", "- Bash(che-ntucool \($0) --json)"] }
+            + ["- Bash(che-ntucool quiz build --dry-run *)"] + tools.map { "- mcp__plugin_che-ntucool_ntucool__\($0)" }
+        XCTAssertEqual(try allowedTools().sorted(), expected.sorted())
+        for command in reads {
+            XCTAssertNoThrow(try CheNtucool.parseAsRoot((command + " --json").components(separatedBy: " ")), command)
+        }
+    }
+
+    func testNothingAfterDryRunTurnsItOff() throws {
+        let first = ["quiz", "build", "--dry-run", "--file", "a.md", "--week", "W03", "--title", "t", "--options", "nine"]
+        for more in [[], ["--yes"], ["--dry-run"], ["--json"]] {
+            XCTAssertTrue(try XCTUnwrap(CheNtucool.parseAsRoot(first + more) as? QuizCommand.Build).dryRun, "\(more)")
+        }
+        for more in [["--no-dry-run"], ["--dry-run=false"], ["--dry-run", "false"], ["quiz", "set", "7"]] {
+            XCTAssertThrowsError(try CheNtucool.parseAsRoot(first + more), "\(more)")
+        }
+    }
+}
+
 enum QuizFixture {
     static let nine = ["①a", "②b", "③c", "④d", "⑤e", "⑥f", "⑦g", "⑧h", "⑨i"]
     static let markdown = """
