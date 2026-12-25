@@ -1,7 +1,8 @@
 #!/bin/bash
 # Shared by bin/che-ntucool-mcp-wrapper.sh (MCP server) and bin/che-ntucool (CLI):
 # make sure ~/bin/$BINARY_NAME exists and matches the plugin's binary_version,
-# downloading it from the GitHub release when it does not.
+# downloading it from the GitHub release when it does not. The download is
+# installed only if it matches the <asset>.sha256 published with it (#2).
 #
 # Lives outside bin/ on purpose: every file in a plugin's bin/ is put on the
 # Bash tool's PATH, and this is not a command.
@@ -68,18 +69,69 @@ if $NEED_DOWNLOAD; then
             exit 1
         fi
     else
-        if curl -sL --max-time 300 "$URL" -o "${BINARY}.tmp" 2>/dev/null; then
-            chmod +x "${BINARY}.tmp"
-            mv "${BINARY}.tmp" "$BINARY"
+        # scripts/release.sh uploads <asset>.sha256 (the bare hex digest) next to
+        # each binary. Nothing is installed unless the download matches it (#2):
+        # a missing or unreachable checksum, a mismatch, or no way to compute
+        # one all refuse.
+        #
+        # Each run downloads into its own mktemp file next to $BINARY (same
+        # file system, so the mv is a rename), never a shared name: two
+        # wrappers starting together cannot truncate each other's download, and
+        # the bytes that are hashed are the bytes that are installed. mktemp
+        # also refuses an existing path, so a planted symlink is not followed.
+        #
+        # No trap: a signal ends the run as it always did. A refusal removes
+        # its file below; a run that was killed leaves one, so before creating
+        # ours, remove this wrapper's own downloads older than 60 minutes (no
+        # download takes that long: curl gives up after 300 s).
+        FAILURE=""
+        TMP_BINARY=""
+        if [[ -d "$BINARY" ]]; then
+            FAILURE="$BINARY is a directory, not a file; remove or rename it"
+        else
+            find "$INSTALL_DIR" -maxdepth 1 -type f -name ".${BINARY_NAME}.download.*" \
+                -mmin +60 -exec rm -f {} + 2>/dev/null || true
+            if ! TMP_BINARY=$(mktemp "${INSTALL_DIR}/.${BINARY_NAME}.download.XXXXXX" 2>/dev/null) || [[ -z "$TMP_BINARY" ]]; then
+                TMP_BINARY=""
+                FAILURE="could not create a temporary file in $INSTALL_DIR"
+            fi
+        fi
+        if [[ -z "$FAILURE" ]] && ! curl -sL --max-time 300 "$URL" -o "$TMP_BINARY" 2>/dev/null; then
+            FAILURE="download failed"
+        fi
+        if [[ -z "$FAILURE" ]]; then
+            SHA_RC=0
+            SHA_BODY=$(curl -sL --max-time 30 "${URL}.sha256" 2>/dev/null) || SHA_RC=$?
+            EXPECTED_SHA=$(printf '%s\n' "$SHA_BODY" \
+                | grep -oE '^[0-9a-fA-F]{64}' | head -1 | tr 'A-F' 'a-f')
+            if [[ $SHA_RC -ne 0 ]]; then
+                FAILURE="could not fetch the published SHA-256 from ${URL}.sha256 (request failed or timed out, curl exit $SHA_RC)"
+            elif [[ -z "$EXPECTED_SHA" ]]; then
+                # curl without -f exits 0 on an HTTP error (404, 429, 5xx), so
+                # an answer with no digest in it may be any of these.
+                FAILURE="no SHA-256 in the answer from ${URL}.sha256 (not published, or an HTTP error)"
+            elif ! ACTUAL_SHA=$(shasum -a 256 < "$TMP_BINARY" 2>/dev/null) || [[ -z "$ACTUAL_SHA" ]]; then
+                FAILURE="could not compute the SHA-256 of the download (shasum failed)"
+            elif [[ "${ACTUAL_SHA%% *}" != "$EXPECTED_SHA" ]]; then
+                FAILURE="download does not match its published SHA-256 (expected $EXPECTED_SHA, got ${ACTUAL_SHA%% *})"
+            elif ! chmod 755 "$TMP_BINARY" 2>/dev/null; then
+                FAILURE="could not make the verified download executable (chmod failed)"
+            elif ! mv -f "$TMP_BINARY" "$BINARY" 2>/dev/null; then
+                FAILURE="could not move the verified download into place at $BINARY (mv failed)"
+            fi
+        fi
+
+        [[ -n "$TMP_BINARY" ]] && rm -f "$TMP_BINARY" 2>/dev/null
+
+        if [[ -z "$FAILURE" ]]; then
             ACTUAL_VERSION=$(echo "$URL" | sed -nE 's|.*/releases/download/v?([^/]+)/.*|\1|p')
             echo "${ACTUAL_VERSION:-${DESIRED_VERSION:-unknown}}" > "$VERSION_FILE"
-            echo "$BINARY_NAME: installed v${ACTUAL_VERSION:-${DESIRED_VERSION:-latest}}" >&2
+            echo "$BINARY_NAME: installed v${ACTUAL_VERSION:-${DESIRED_VERSION:-latest}} (SHA-256 verified)" >&2
         else
-            rm -f "${BINARY}.tmp" 2>/dev/null
-            if [[ -x "$BINARY" ]]; then
-                echo "$BINARY_NAME: WARNING — download failed, keeping existing binary" >&2
+            if [[ -f "$BINARY" && -x "$BINARY" ]]; then
+                echo "$BINARY_NAME: WARNING — $FAILURE, keeping existing binary" >&2
             else
-                echo "$BINARY_NAME: ERROR — download failed" >&2
+                echo "$BINARY_NAME: ERROR — $FAILURE. Install manually: https://github.com/$REPO/releases" >&2
                 exit 1
             fi
         fi

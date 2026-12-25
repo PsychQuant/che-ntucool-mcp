@@ -5,7 +5,9 @@
 # - Reads desired version from plugin.json (plugin's intended binary version)
 # - Compares against ~/bin/.CheNtucoolMCP.version sidecar
 # - Re-downloads when plugin has been updated but binary is stale
-# - Atomic file swap (.tmp + mv) so partial downloads never break things
+# - Downloads into a per-run temp file in ~/bin, checks it against the
+#   published <asset>.sha256, then mv: a partial or bad download never
+#   replaces the binary (lib/ensure-binary.sh)
 # - Falls back to releases/latest if plugin.json unreadable or pinned tag missing
 #
 # No credential handling here: the binary reads the keychain token itself
