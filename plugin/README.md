@@ -43,18 +43,20 @@ can use these without a permission prompt:
 - the MCP tools that read or preview. What they return includes the course's
   roster, submissions and grades.
 - the `che-ntucool` commands that only read: `state`, `quiz list`,
-  `assignment groups`, `assignment list`, `announce list` and `enroll`, alone or
-  with `--json`; and `quiz build --dry-run …`, which checks a local file and
-  does not contact NTU COOL.
+  `assignment groups`, `assignment list` and `announce list`, alone or with
+  `--json`; and `quiz build --dry-run …` with any options after it, which checks
+  a local file and does not contact NTU COOL.
 
 Everything else asks first: the commands that create or change something,
-the reading ones with any other option (`enroll --append-csv` writes to a local
-file), and the two MCP tools that write, `post_grades` and `post_announcement`.
-A command that changes something students can see also needs
+`enroll` (with `--append-csv` it writes to a local file), the first five above
+with any other option, and the two MCP tools that write, `post_grades` and
+`post_announcement`. A command that changes something students can see also needs
 `COOL_ALLOW_PUBLISH=1` and `--yes`.
 
 This is what the skill allows. If your own Claude Code settings allow more, for
-example `Bash(che-ntucool:*)`, that still applies.
+example `Bash(che-ntucool:*)`, that still applies. Do not keep
+`COOL_ALLOW_PUBLISH` set in your shell or settings: together with such a rule,
+Claude could publish without a prompt.
 
 ## What's in here
 

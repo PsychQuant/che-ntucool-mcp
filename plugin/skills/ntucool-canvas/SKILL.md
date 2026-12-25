@@ -18,8 +18,6 @@ allowed-tools:
   - Bash(che-ntucool assignment list --json)
   - Bash(che-ntucool announce list)
   - Bash(che-ntucool announce list --json)
-  - Bash(che-ntucool enroll)
-  - Bash(che-ntucool enroll --json)
   - Bash(che-ntucool quiz build --dry-run *)
   - mcp__plugin_che-ntucool_ntucool__list_courses
   - mcp__plugin_che-ntucool_ntucool__list_assignments
@@ -84,11 +82,12 @@ Course settings come from `--config`, `$CHE_NTUCOOL_CONFIG`, or `./ntucool.json`
 | Announcements | `che-ntucool announce list / post FILE.md / edit ID FILE.md` |
 | Roster counts | `che-ntucool enroll [--append-csv 115-1/cool_enrollment.csv]` |
 
-Only the commands that read run without asking the user: `state`, `quiz list`,
-`assignment groups`, `assignment list`, `announce list` and `enroll`, alone or
-with `--json`, and `quiz build --dry-run …` with `--dry-run` first. Write them
-exactly like that; another option, `--config` for example, makes them ask. Every
-other command asks first, which is intended: do not look for a way around it.
+From when this skill is invoked until the user's next message, these run without
+asking: `state`, `quiz list`, `assignment groups`, `assignment list` and
+`announce list`, written exactly like that or with `--json` after it (any other
+option, such as `--config`, makes them ask); and `quiz build --dry-run …` with
+`--dry-run` first and any options after it. Every other command asks first,
+which is intended: do not look for a way around it.
 
 `quiz update-question` replaces the question on COOL whose name starts with
 `第 N 題`. It stops and writes nothing when another question is at position N
