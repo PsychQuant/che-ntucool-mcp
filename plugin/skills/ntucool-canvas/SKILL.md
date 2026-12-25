@@ -9,16 +9,14 @@ description: |
   submitted, or enter grades.
 allowed-tools:
   - Bash(che-ntucool:*)
-  - mcp__ntucool__list_courses
-  - mcp__ntucool__list_assignments
-  - mcp__ntucool__list_announcements
-  - mcp__ntucool__list_submissions
-  - mcp__ntucool__list_files
-  - mcp__ntucool__list_enrollments
-  - mcp__ntucool__preview_grade_change
-  - mcp__ntucool__post_grades
-  - mcp__ntucool__preview_announcement
-  - mcp__ntucool__post_announcement
+  - mcp__plugin_che-ntucool_ntucool__list_courses
+  - mcp__plugin_che-ntucool_ntucool__list_assignments
+  - mcp__plugin_che-ntucool_ntucool__list_announcements
+  - mcp__plugin_che-ntucool_ntucool__list_submissions
+  - mcp__plugin_che-ntucool_ntucool__list_files
+  - mcp__plugin_che-ntucool_ntucool__list_enrollments
+  - mcp__plugin_che-ntucool_ntucool__preview_grade_change
+  - mcp__plugin_che-ntucool_ntucool__preview_announcement
 ---
 
 # NTU COOL (Canvas LMS)
