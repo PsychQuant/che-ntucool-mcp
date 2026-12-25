@@ -78,7 +78,11 @@ struct QuizCommand: AsyncParsableCommand {
     struct UpdateQuestion: AsyncParsableCommand {
         static let configuration = CommandConfiguration(
             commandName: "update-question", abstract: "用 md 裡第 N 題覆寫測驗上的同一題（題幹與答案）。",
-            discussion: "題名「第 N 題」與位置 N 要指到同一題，指到不同題時停下、不寫入。題目的位置不變；配分沒給 --points-each 就不變。")
+            discussion: """
+                改的是 COOL 上題名為「第 N 題」的那一題。下列情況停下、不寫入：位置 N 是別的題目、\
+                不只一題叫這個題名、只有位置對得上而題名不是「第 N 題」、讀不到原本的配分而沒給 --points-each。\
+                文字區塊不算題目，題組裡的題目不比對位置。題目的位置不變；配分沒給 --points-each 就不變。
+                """)
 
         @OptionGroup var global: GlobalOptions
         @Argument(help: "測驗 id") var quiz: Int

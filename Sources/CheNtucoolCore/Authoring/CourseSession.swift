@@ -18,8 +18,8 @@ public enum CourseSessionError: Error, LocalizedError, Equatable {
     case unknownOptionSet(String, known: [String])
     case notFound(String)
     case unexpectedResponse(String)
-    /// The name "第 N 題" and the position N do not single out one question on
-    /// COOL. Nothing was written; `candidates` describes what matched.
+    /// No single question on COOL is certainly number N, by its name "第 N 題"
+    /// and its position. Nothing was written; `candidates` describes what matched.
     case questionMismatch(quiz: Int, number: Int, candidates: [String])
     /// No points were given and COOL's answer has none to keep. Nothing was written.
     case unknownPoints(quiz: Int, number: Int)
@@ -42,8 +42,8 @@ public enum CourseSessionError: Error, LocalizedError, Equatable {
         case .notFound(let what): return "找不到 \(what)"
         case .unexpectedResponse(let what): return "Canvas 回應格式不符：\(what)"
         case .questionMismatch(let quiz, let number, let candidates):
-            return "測驗 \(quiz) 的第 \(number) 題對不準：題名與位置沒有指到同一題，沒有更新。對到的有：\(candidates.joined(separator: "、"))。"
-                + "請到 COOL 核對題序與題名，一致之後再試，或直接在 COOL 改這一題"
+            return "測驗 \(quiz) 的第 \(number) 題對不準，沒有更新。題名或位置對到的有：\(candidates.joined(separator: "、"))。"
+                + "請到 COOL 核對：把要改的那一題的題名改成「第 \(number) 題」、題序也對上之後再試，或直接在 COOL 改這一題"
         case .unknownPoints(let quiz, let number):
             return "讀不到測驗 \(quiz) 第 \(number) 題原本的配分，沒有更新。請用 --points-each 指定這一題的配分再試"
         case .publishedUnexpectedly(let kind, let id):
@@ -235,8 +235,8 @@ public final class CourseSession {
         return options
     }
 
-    /// `position` nil leaves the position out of the request.
-    private func questionBody(_ q: QuizMarkdown.Question, options: [String], pointsEach: Double, position: Int?) throws -> [String: Any] {
+    /// `position` is for a new question. Canvas ignores it on an update.
+    private func questionBody(_ q: QuizMarkdown.Question, options: [String], pointsEach: Double, position: Int? = nil) throws -> [String: Any] {
         let answers = try QuizMarkdown.answerWeights(answer: q.answer, options: options)
         var question: [String: Any] = [
             "question_name": "第 \(q.number) 題", "question_text": q.html,
@@ -315,25 +315,28 @@ public final class CourseSession {
 
         let oldPoints = current["points_possible"] as? Double
         guard let points = pointsEach ?? oldPoints else { throw CourseSessionError.unknownPoints(quiz: quizID, number: number) }
+        let oldText = current["question_text"] as? String
         let pointsNote = points == oldPoints ? "配分 \(Self.pointsText(points)) 不變"
             : "配分 \(oldPoints.map(Self.pointsText) ?? "讀不到") → \(Self.pointsText(points))"
 
         try await write("PUT", "\(course)/quizzes/\(quizID)/questions/\(qid)",
-                        body: try questionBody(q, options: options, pointsEach: points, position: current["position"] as? Int),
+                        body: try questionBody(q, options: options, pointsEach: points),
                         targetPublished: quiz["published"] as? Bool == true,
-                        summary: "更新測驗 \(quizID) 第 \(number) 題（答案 \(q.answer)，\(pointsNote)），換掉 \(Self.describe(current))",
-                        detail: "原本：\(current["question_text"] as? String ?? "（讀不到題幹）")\n換成：\(q.html)")
+                        summary: "更新測驗 \(quizID) 第 \(number) 題（答案 \(q.answer)，\(pointsNote)），換掉 \(Self.describe(current))，"
+                            + "原本的題幹：\(oldText.map(Self.oneLine) ?? "讀不到")",
+                        detail: "原本：\(oldText ?? "（讀不到題幹）")\n換成：\(q.html)")
     }
 
-    /// The one question that is number `number`: its name says so ("第 N 題"),
-    /// or it is at position N, and nothing else in the quiz is. A position alone
-    /// is not enough when the name there says another number, or it is a text block.
+    /// The one question named "第 N 題". Stops when another question is at
+    /// position N, when two have that name, and when only the position says N:
+    /// after a reorder that can be any question. Text blocks are not questions,
+    /// and a question in a group is counted within its group, so neither counts.
     private static func question(_ number: Int, in existing: [[String: Any]], quizID: Int) throws -> [String: Any] {
-        let matches = existing.filter { numberInName($0) == number || $0["position"] as? Int == number }
+        let matches = existing.filter { $0["question_type"] as? String != "text_only_question" }.filter {
+            numberInName($0) == number || ($0["position"] as? Int == number && !($0["quiz_group_id"] is Int))
+        }
         guard let only = matches.first else { throw CourseSessionError.notFound("測驗 \(quizID) 的第 \(number) 題") }
-        let named = numberInName(only)
-        let isAnother = named == nil ? only["question_type"] as? String == "text_only_question" : named != number
-        guard matches.count == 1, !isAnother else {
+        guard matches.count == 1, numberInName(only) == number else {
             throw CourseSessionError.questionMismatch(quiz: quizID, number: number, candidates: matches.map(describe))
         }
         return only
@@ -348,7 +351,18 @@ public final class CourseSession {
 
     private static func describe(_ question: [String: Any]) -> String {
         let position = (question["position"] as? Int).map(String.init) ?? "讀不到"
-        return "id \(question["id"] ?? "?")「\(question["question_name"] as? String ?? "")」（位置 \(position)）"
+        return "id \(question["id"] ?? "?")「\(oneLine(question["question_name"] as? String ?? ""))」（位置 \(position)）"
+    }
+
+    /// The start of a question's text without its HTML, for the first line of
+    /// the preview: that line is all the CLI prints for an unpublished quiz.
+    private static func oneLine(_ html: String) -> String {
+        let text = html.replacingOccurrences(of: "<[^>]*>", with: " ", options: .regularExpression)
+            .replacingOccurrences(of: "&nbsp;", with: " ").replacingOccurrences(of: "&lt;", with: "<")
+            .replacingOccurrences(of: "&gt;", with: ">").replacingOccurrences(of: "&amp;", with: "&")
+            .replacingOccurrences(of: #"[\s\p{Cc}]+"#, with: " ", options: .regularExpression)
+            .trimmingCharacters(in: .whitespaces)
+        return text.count > 40 ? text.prefix(40) + "…" : text
     }
 
     private static func pointsText(_ points: Double) -> String { String(format: "%g", points) }

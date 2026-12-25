@@ -129,11 +129,13 @@ final class CourseSessionEditTests: XCTestCase {
     }
 
     /// A question as COOL lists it. `points` is raw JSON; nil leaves the field out.
-    private func question(_ id: Int, _ name: String?, position: Int?, points: String? = "1", type: String = "multiple_choice_question") -> String {
+    private func question(_ id: Int, _ name: String?, position: Int?, points: String? = "1",
+                          type: String = "multiple_choice_question", group: Int? = nil) -> String {
         var fields = [#""id":\#(id)"#, #""question_type":"\#(type)""#, #""question_text":"<p>原本的題幹 \#(id)</p>""#]
         if let name { fields.append(#""question_name":"\#(name)""#) }
         if let position { fields.append(#""position":\#(position)"#) }
         if let points { fields.append(#""points_possible":\#(points)"#) }
+        if let group { fields.append(#""quiz_group_id":\#(group)"#) }
         return "{\(fields.joined(separator: ","))}"
     }
 
@@ -165,48 +167,46 @@ final class CourseSessionEditTests: XCTestCase {
         XCTAssertEqual(q["question_text"] as? String, "<p>第二題題幹 <em>p</em> = .01。</p>")
         XCTAssertEqual(q["question_type"] as? String, "multiple_choice_question")
         XCTAssertEqual(q["points_possible"] as? Double, 0.5)
-        XCTAssertEqual(q["position"] as? Int, 2)
+        XCTAssertNil(q["position"], "Canvas ignores a position here, so none is claimed")
         let answers = try XCTUnwrap(q["answers"] as? [[String: Any]])
         XCTAssertEqual(answers.map { $0["answer_text"] as? String }, QuizMarkdownTests.nine)
         XCTAssertEqual(answers.map { $0["answer_weight"] as? Int }, [0, 0, 0, 100, 0, 0, 100, 0, 0])
         XCTAssertEqual(asked.map(\.visible), [false], "nobody sees an unpublished quiz")
     }
 
-    /// Enough of a match: the name with no position, and the position when the
-    /// name does not say which question it is.
-    func testUpdateQuestionFindsTheQuestionByNameOrByPositionAlone() async throws {
-        for (what, target) in [
-            ("name only", question(52, "第 2 題", position: nil)),
-            ("name, and no question at that position", question(52, "第 2 題", position: 5)),
-            ("name typed by hand", question(52, "第2題（修正）", position: 2)),
-            ("position, no name", question(52, nil, position: 2)),
-            ("position, a name without a number", question(52, "Question", position: 2)),
+    /// The name decides; the position only has to not contradict it. Text blocks
+    /// are not questions, and a question in a group is counted within its group.
+    func testUpdateQuestionGoesByTheName() async throws {
+        let other = question(51, "第 1 題", position: 1)
+        for (what, questions) in [
+            ("no position", list(other, question(52, "第 2 題", position: nil))),
+            ("no question at that position", list(other, question(52, "第 2 題", position: 5))),
+            ("typed by hand", list(other, question(52, "第2題（修正）", position: 5))),
+            ("a group member at that position", list(question(60, "Question", position: 2, group: 9), question(52, "第 2 題", position: 3))),
+            ("a text block with that name", list(question(50, "第 2 題說明", position: 1, type: "text_only_question"),
+                                                question(52, "第 2 題", position: 3))),
+            ("a text block at that position", list(question(50, "說明", position: 2, type: "text_only_question"),
+                                                  question(52, "第 2 題", position: 3))),
         ] {
-            let t = transport(quiz, published: false, questions: list(question(51, "第 1 題", position: nil), target))
+            let t = transport(quiz, published: false, questions: questions)
             try await updateQuestion(2, session(t, gate: { _ in }))
             XCTAssertEqual(t.writes.map(\.path), ["courses/12345/quizzes/7/questions/52"], what)
         }
     }
 
-    func testUpdateQuestionDoesNotMoveTheQuestion() async throws {
-        for (position, sent) in [(5, 5), (nil, nil)] as [(Int?, Int?)] {
-            let t = transport(quiz, published: false, questions: list(question(52, "第 2 題", position: position)))
-            try await updateQuestion(2, session(t, gate: { _ in }))
-            XCTAssertEqual(try object(XCTUnwrap(t.writes.first), "question")["position"] as? Int, sent)
-        }
-    }
-
-    func testUpdateQuestionStopsWhenNameAndPositionDisagree() async {
+    func testUpdateQuestionStopsUnlessOneQuestionIsMeant() async {
         for (what, questions) in [
             ("two questions swapped", list(question(52, "第 2 題", position: 1), question(51, "第 1 題", position: 2))),
             ("swapped, listed the other way", list(question(51, "第 1 題", position: 2), question(52, "第 2 題", position: 1))),
             ("a text block in front", list(question(50, "說明", position: 1, type: "text_only_question"),
                                       question(51, "第 1 題", position: 2), question(52, "第 2 題", position: 3))),
             ("two with that name", list(question(52, "第 2 題", position: 2), question(53, "第 2 題", position: 3))),
-            ("two at that position", list(question(52, nil, position: 2), question(53, nil, position: 2))),
-            ("only the position, and the name is another number", list(question(53, "第 3 題", position: 2))),
-            ("the same, typed by hand", list(question(53, "第3題（修正）", position: 2))),
-            ("only the position, and it is a text block", list(question(50, "說明", position: 2, type: "text_only_question"))),
+            ("two at that position", list(question(52, "第 2 題", position: 2), question(53, "Question", position: 2))),
+            ("position only: another number", list(question(53, "第 3 題", position: 2))),
+            ("position only: another number, full width", list(question(53, "第３題", position: 2))),
+            ("position only: another number in Chinese", list(question(53, "第三題", position: 2))),
+            ("position only: no number", list(question(53, "Question", position: 2))),
+            ("position only: no name", list(question(53, nil, position: 2))),
         ] {
             await assertStops(2, questions: questions, what) {
                 guard case .questionMismatch(quiz: 7, number: 2, _) = $0 else { return false }
@@ -219,7 +219,8 @@ final class CourseSessionEditTests: XCTestCase {
         let questions = list(question(52, "第 2 題", position: 1), question(51, "第 1 題", position: 2))
         await assertStops(2, questions: questions, "swapped") {
             let text = $0.localizedDescription
-            return text.contains("沒有更新") && text.contains("id 52「第 2 題」（位置 1）") && text.contains("id 51「第 1 題」（位置 2）")
+            return text.contains("沒有更新") && text.contains("題名改成「第 2 題」")
+                && text.contains("id 52「第 2 題」（位置 1）") && text.contains("id 51「第 1 題」（位置 2）")
         }
     }
 
@@ -234,7 +235,20 @@ final class CourseSessionEditTests: XCTestCase {
             XCTAssertEqual(try object(XCTUnwrap(t.writes.first), "question")["points_possible"] as? Double, sent, shown)
             let firstLine = try XCTUnwrap(asked.first?.preview.split(separator: "\n").first)
             XCTAssertTrue(firstLine.contains(shown), "\(firstLine) should say \(shown)")
+            // The first line is all that is shown for an unpublished quiz.
+            XCTAssertTrue(firstLine.hasSuffix("換掉 id 52「第 2 題」（位置 2），原本的題幹：原本的題幹 52"), String(firstLine))
         }
+    }
+
+    func testTheFirstLineShowsTheStartOfALongOldText() async throws {
+        let long = #"<p>第一行<br>\n第二行 &lt; 3</p>"# + String(repeating: "長", count: 100)
+        let questions = #"[{"id":52,"question_name":"第 2 題","points_possible":1,"question_text":"\#(long)"}]"#
+        var asked: [WriteRequest] = []
+        try await updateQuestion(2, session(transport(quiz, published: false, questions: questions), gate: { asked.append($0) }))
+        let line = try XCTUnwrap(asked.first).preview.components(separatedBy: "\n")[0]
+        XCTAssertTrue(line.contains("（位置 讀不到），原本的題幹：第一行 第二行 < 3 長長"), line)
+        XCTAssertTrue(line.hasSuffix("長…"), line)
+        XCTAssertLessThan(line.count, 130)
     }
 
     func testUpdateQuestionStopsWhenThePointsCannotBeRead() async {
@@ -253,7 +267,7 @@ final class CourseSessionEditTests: XCTestCase {
         let preview = try XCTUnwrap(asked.first).preview
         XCTAssertTrue(preview.contains("第 1 題（答案 ⑤"))
         XCTAssertTrue(preview.contains("換掉 id 51「第 1 題」（位置 1）"), "the preview says which question goes")
-        XCTAssertTrue(preview.contains("原本的題幹 51"), "the preview shows the old text")
+        XCTAssertTrue(preview.contains("原本：<p>原本的題幹 51</p>"), "the preview shows the old text")
         XCTAssertTrue(preview.contains("嗅覺退化"), "the preview shows the new text")
         XCTAssertFalse(preview.contains("answer_weight"), "the question as text, not the request body")
 
@@ -263,9 +277,11 @@ final class CourseSessionEditTests: XCTestCase {
     }
 
     func testUpdateQuestionNotFoundSendsNothing() async {
-        // 3 is not in the markdown file; 2 is, but the quiz on COOL has only question 1.
+        // 3 is not in the markdown file; 2 is, but the quiz on COOL has only
+        // question 1 and a text block.
+        let questions = list(question(51, "第 1 題", position: 1), question(50, "第 2 題", position: 2, type: "text_only_question"))
         for number in [3, 2] {
-            await assertStops(number, questions: list(question(51, "第 1 題", position: 1)), "question \(number)") {
+            await assertStops(number, questions: questions, "question \(number)") {
                 guard case .notFound = $0 else { return false }
                 return true
             }
