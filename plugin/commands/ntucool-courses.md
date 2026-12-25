@@ -1,7 +1,7 @@
 ---
 description: List your NTU COOL courses
 allowed-tools:
-  - mcp__ntucool__list_courses
+  - mcp__plugin_che-ntucool_ntucool__list_courses
 ---
 
 # NTU COOL Courses

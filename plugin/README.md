@@ -29,8 +29,17 @@ session to get the new version.
 
 ## Setup
 
-Store a Canvas Personal Access Token in the macOS keychain — see the top-level
-[README](../README.md#setup) or `skills/ntucool-canvas/SKILL.md`.
+Normally nothing to store: log in to NTU COOL in Safari, and requests use that
+session. The first time, turn on 開發 → 允許 Apple Events 執行 JavaScript in
+Safari, and allow the Automation prompt macOS shows. A Canvas token in the
+macOS keychain is optional. Details are in the top-level README, under
+[Credentials](../README.md#credentials).
+
+While the `ntucool-canvas` skill is active, Claude can use the read and preview
+tools, and the `che-ntucool` command, without asking you each time. The two
+tools that write, `post_grades` and `post_announcement`, are not on that list.
+A command that changes something students can see also needs
+`COOL_ALLOW_PUBLISH=1` and `--yes`.
 
 ## What's in here
 

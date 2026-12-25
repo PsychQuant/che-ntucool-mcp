@@ -1,5 +1,19 @@
 # Changelog
 
+## [Unreleased]
+
+### Fixed
+
+- **The plugin's skill and `/ntucool-courses` used tool names that an
+  installed plugin does not have** (`mcp__ntucool__…`), so they allowed
+  nothing. They now use the names an installed plugin gets
+  (`mcp__plugin_che-ntucool_ntucool__…`): while the skill is active, the read
+  and preview tools no longer ask each time. `post_grades` and
+  `post_announcement` were on the skill's list and are not any more; their
+  permission prompts are unchanged (#20).
+- The plugin's README said a Canvas token has to be stored first, and linked to
+  a section that does not exist (#20).
+
 ## [0.3.0] - 2026-12-25
 
 The plugin is now **che-ntucool**: a command-line client alongside the MCP
