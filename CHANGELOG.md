@@ -34,6 +34,14 @@ claude plugin marketplace update che-ntucool
 claude plugin update che-ntucool@che-ntucool
 ```
 
+If `claude plugin list` shows `che-ntucool@che-ntucool-mcp`, the marketplace is
+still registered under its old name on your machine. Use that name instead:
+
+```
+claude plugin marketplace update che-ntucool-mcp
+claude plugin update che-ntucool@che-ntucool-mcp
+```
+
 Plugin 0.3.0 downloads these binaries by itself the next time it starts them.
 If it was installed on or before 2026-12-25, it may do so without checking them
 against the published SHA-256. Version 0.3.1 checks every download, but not a
