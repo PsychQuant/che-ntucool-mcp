@@ -95,9 +95,10 @@ which is intended: do not look for a way around it.
 the position matches (the name there starts differently), or when
 `--points-each` is not given and COOL does not say how many points the question
 has. Do not work around that: tell the user which questions it listed, or ask
-them for the points. When more than one name starts with `第 N 題`, the user can
-rename the other one on COOL so that it does not: `（舊）第 N 題` works,
-`第 N 題（舊）` still stops. `第 N 題組` does not count as question N.
+them for the points. When more than one name starts with `第 N 題`, ask the user
+which question is to be replaced, and to rename the one that is not, on COOL:
+`（舊）第 N 題` works, `第 N 題（舊）` still stops, and if it is at position N it
+has to be moved too. `第 N 題組` does not count as question N.
 
 It compares numbers, not content. If questions were added, removed or reordered
 in the markdown file since the quiz was built, question N there is another

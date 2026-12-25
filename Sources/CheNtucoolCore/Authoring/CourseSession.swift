@@ -43,8 +43,9 @@ public enum CourseSessionError: Error, LocalizedError, Equatable {
         case .unexpectedResponse(let what): return "Canvas 回應格式不符：\(what)"
         case .questionMismatch(let quiz, let number, let candidates):
             return "測驗 \(quiz) 的第 \(number) 題對不準，沒有更新。題名或位置對到的有：\(candidates.joined(separator: "、"))。"
-                + "要改的那一題，題名要以「第 \(number) 題」開頭；其他題目的題名不能這樣開頭"
-                + "（改成「（舊）第 \(number) 題」可以，「第 \(number) 題（舊）」不行），也不能在位置 \(number)。請到 COOL 調整後再試，或直接在 COOL 改這一題"
+                + "要換掉的那一題，題名要以「第 \(number) 題」開頭（「第 \(number) 題組」不算）；其他題目的題名不能這樣開頭，也不能在位置 \(number)。"
+                + "請到 COOL 調整後再試：把不換的那一題改名，「（舊）第 \(number) 題」可以，「第 \(number) 題（舊）」不行；"
+                + "它在位置 \(number) 的話還要移開。或直接在 COOL 改要換的那一題"
         case .unknownPoints(let quiz, let number):
             return "讀不到測驗 \(quiz) 第 \(number) 題原本的配分，沒有更新。請用 --points-each 指定這一題的配分再試"
         case .publishedUnexpectedly(let kind, let id):

@@ -204,6 +204,8 @@ final class CourseSessionEditTests: XCTestCase {
             ("two with that name", list(question(52, "第 2 題", position: 2), question(53, "第 2 題", position: 3))),
             ("one of the two renamed, but it still starts that way", list(question(52, "第 2 題", position: 2),
                                                                           question(53, "第 2 題（舊）", position: 3))),
+            ("the one not to replace is renamed, but still at that position", list(question(52, "第 2 題", position: 5),
+                                                                                  question(53, "（舊）第 2 題", position: 2))),
             ("two at that position", list(question(52, "第 2 題", position: 2), question(53, "Question", position: 2))),
             ("position only: another number", list(question(53, "第 3 題", position: 2))),
             ("position only: another number, full width", list(question(53, "第３題", position: 2))),
@@ -223,8 +225,10 @@ final class CourseSessionEditTests: XCTestCase {
         let questions = list(question(52, "第 2 題", position: 1), question(51, "第 1 題", position: 2))
         await assertStops(2, questions: questions, "swapped") {
             let text = $0.localizedDescription
-            return text.contains("沒有更新") && text.contains("題名要以「第 2 題」開頭") && text.contains("其他題目的題名不能這樣開頭")
-                && text.contains("「（舊）第 2 題」可以，「第 2 題（舊）」不行") && text.contains("也不能在位置 2")
+            return text.contains("沒有更新")
+                && text.contains("要換掉的那一題，題名要以「第 2 題」開頭（「第 2 題組」不算）")
+                && text.contains("其他題目的題名不能這樣開頭，也不能在位置 2")
+                && text.contains("把不換的那一題改名，「（舊）第 2 題」可以，「第 2 題（舊）」不行")
                 && text.contains("id 52「第 2 題」（位置 1）") && text.contains("id 51「第 1 題」（位置 2）")
         }
     }
