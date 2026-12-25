@@ -101,6 +101,39 @@ final class DryRunTests: XCTestCase {
     }
 }
 
+/// The commands the plugin's skill lets Claude run without asking (#24).
+final class SkillAllowedToolsTests: XCTestCase {
+    private func bashRules() throws -> [String] {
+        let repo = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        let skill = try String(contentsOf: repo.appendingPathComponent("plugin/skills/ntucool-canvas/SKILL.md"), encoding: .utf8)
+        let frontmatter = try XCTUnwrap(skill.components(separatedBy: "\n---\n").first)
+        return frontmatter.components(separatedBy: "\n").filter { $0.contains("Bash") }.map { $0.trimmingCharacters(in: .whitespaces) }
+    }
+
+    /// Without a `*` a rule allows that exact command and nothing after it, so
+    /// `enroll --append-csv` still asks. The one rule with a `*` has --dry-run
+    /// before it: at the end, "… # --dry-run" would match and write.
+    func testOnlyReadingCommandsAreAllowed() throws {
+        let reads = ["state", "quiz list", "assignment groups", "assignment list", "announce list", "enroll"]
+        let expected = reads.flatMap { ["- Bash(che-ntucool \($0))", "- Bash(che-ntucool \($0) --json)"] }
+            + ["- Bash(che-ntucool quiz build --dry-run *)"]
+        XCTAssertEqual(try bashRules().sorted(), expected.sorted())
+        for command in reads {
+            XCTAssertNoThrow(try CheNtucool.parseAsRoot((command + " --json").components(separatedBy: " ")), command)
+        }
+    }
+
+    func testNothingAfterDryRunTurnsItOff() throws {
+        let first = ["quiz", "build", "--dry-run", "--file", "a.md", "--week", "W03", "--title", "t", "--options", "nine"]
+        for more in [[], ["--yes"], ["--dry-run"], ["--json"]] {
+            XCTAssertTrue(try XCTUnwrap(CheNtucool.parseAsRoot(first + more) as? QuizCommand.Build).dryRun, "\(more)")
+        }
+        for more in [["--no-dry-run"], ["--dry-run=false"], ["--dry-run", "false"], ["quiz", "set", "7"]] {
+            XCTAssertThrowsError(try CheNtucool.parseAsRoot(first + more), "\(more)")
+        }
+    }
+}
+
 enum QuizFixture {
     static let nine = ["①a", "②b", "③c", "④d", "⑤e", "⑥f", "⑦g", "⑧h", "⑨i"]
     static let markdown = """

@@ -9,6 +9,15 @@
   place, and the release script stops when a built binary reports another
   version than the one being released (#18).
 
+### Changed
+
+- **The plugin's skill lets fewer commands run without asking.** It allowed
+  every `che-ntucool` command, including those that write to a course or, with
+  `enroll --append-csv`, to a local file. Now only the reading ones run without
+  a prompt: `state`, `quiz list`, `assignment groups`, `assignment list`,
+  `announce list` and `enroll`, alone or with `--json`, and
+  `quiz build --dry-run …` with `--dry-run` first (#24).
+
 ### Fixed
 
 - **`quiz update-question` could overwrite another question** when the quiz had
