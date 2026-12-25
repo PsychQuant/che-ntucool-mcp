@@ -66,11 +66,24 @@ Course settings come from `--config`, `$CHE_NTUCOOL_CONFIG`, or `./ntucool.json`
 | Publish a module / item | `che-ntucool module publish W03 [--item ID] [--off]` |
 | Check a quiz file offline | `che-ntucool quiz build --file W03/測驗.md --week W03 --title … --options nine --dry-run` |
 | Build the quiz (unpublished) | same without `--dry-run`, plus `--unlock/--due/--time-limit/--group` |
-| Fix one question | `che-ntucool quiz update-question QUIZ N --file … --options nine` |
+| Fix one question | `che-ntucool quiz update-question QUIZ N --file … --options nine` (keeps its points; `--points-each` changes them) |
 | Times, type, publish | `che-ntucool quiz set QUIZ --due 2026-09-30T11:55 --type practice_quiz --published false` |
 | Assignments | `che-ntucool assignment groups / list / create / set` |
 | Announcements | `che-ntucool announce list / post FILE.md / edit ID FILE.md` |
 | Roster counts | `che-ntucool enroll [--append-csv 115-1/cool_enrollment.csv]` |
+
+`quiz update-question` replaces the question on COOL whose name starts with
+`第 N 題`. It stops and writes nothing when another question is at position N
+(someone reordered the quiz), when two have that name, when only the position
+matches (the question there has another name), or when `--points-each` is not
+given and COOL does not say how many points the question has. Do not work around
+that: tell the user which questions it listed, or ask them for the points.
+
+It compares numbers, not content. If questions were added, removed or reordered
+in the markdown file since the quiz was built, question N there is another
+question: do not use this command. For an unpublished quiz it does not ask: it
+prints which question it replaces, the start of the old text, and whether the
+points change, and writes. Tell the user what that line says.
 
 Times without an offset are read in the config's `timezone` (Taipei) and always
 sent with an explicit offset.

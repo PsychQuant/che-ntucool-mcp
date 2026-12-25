@@ -62,6 +62,13 @@ final class ArgumentParsingTests: XCTestCase {
         XCTAssertEqual(build.global.config, "/tmp/x.json")
     }
 
+    func testUpdateQuestionHasNoDefaultPoints() throws {
+        let args = ["quiz", "update-question", "12345", "2", "--file", "a.md", "--options", "nine"]
+        XCTAssertNil(try XCTUnwrap(CheNtucool.parseAsRoot(args) as? QuizCommand.UpdateQuestion).pointsEach)
+        let given = try CheNtucool.parseAsRoot(args + ["--points-each", "0.5"])
+        XCTAssertEqual(try XCTUnwrap(given as? QuizCommand.UpdateQuestion).pointsEach, 0.5)
+    }
+
     func testQuizSetPublishedTakesABoolean() throws {
         let cmd = try CheNtucool.parseAsRoot(["quiz", "set", "12345", "--published", "false", "--type", "practice_quiz"])
         let set = try XCTUnwrap(cmd as? QuizCommand.Set)

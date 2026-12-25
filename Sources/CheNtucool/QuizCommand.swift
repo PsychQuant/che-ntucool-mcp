@@ -77,14 +77,21 @@ struct QuizCommand: AsyncParsableCommand {
 
     struct UpdateQuestion: AsyncParsableCommand {
         static let configuration = CommandConfiguration(
-            commandName: "update-question", abstract: "用 md 裡第 N 題覆寫測驗上的同一題（題幹與答案）。")
+            commandName: "update-question", abstract: "用 md 裡第 N 題覆寫測驗上的同一題（題幹與答案）。",
+            discussion: """
+                改的是 COOL 上題名以「第 N 題」開頭的那一題。下列情況停下、不寫入：位置 N 是別的題目、\
+                不只一題是這個題名、只有位置對得上、讀不到原本的配分而沒給 --points-each。\
+                文字區塊不算題目，題組裡的題目不比對位置。題目的位置不變；配分沒給 --points-each 就不變。
+
+                只比對題號，不比對內容：md 重新編號過就不要用。未發布的測驗印出換掉的是哪一題後直接寫入，不詢問。
+                """)
 
         @OptionGroup var global: GlobalOptions
         @Argument(help: "測驗 id") var quiz: Int
         @Argument(help: "題號") var number: Int
         @Option(help: "測驗 md 檔") var file: String
         @Option(help: "選項組名稱") var options: String
-        @Option(help: "每題分數") var pointsEach: Double = 0.2
+        @Option(help: "這一題的配分（不給就沿用原本的）") var pointsEach: Double?
 
         func run() async throws {
             try await global.session().updateQuestion(quizID: quiz, number: number, markdown: try readFile(file),
