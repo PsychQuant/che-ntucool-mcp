@@ -7,16 +7,18 @@
 **Please update before you change a quiz question.** In 0.3.0,
 `che-ntucool quiz update-question` could replace another question than the one
 you named when the quiz had been reordered on COOL, and it set the question to
-0.2 points unless `--points-each` was given. If you used it, look at that quiz
-on COOL: the right question changed, and the points are what they were. The MCP
-server and Claude Desktop have no quiz commands and are not affected.
+0.2 points unless `--points-each` was given. If you used it, open that quiz on
+COOL and check two things: that the question you named is the one that changed,
+and that its points are what they should be. The MCP server and Claude Desktop
+have no quiz commands and are not affected.
 
 **Writing has not been tried against the real NTU COOL**, neither with these
 fixes nor with the other commands and tools that write. The tests use stand-ins.
 Use each one first in a course without students, and look at the result in COOL.
-The list under 0.3.0, "Not yet tried against the real NTU COOL", still holds,
-except that `module publish`, `quiz update-question` and `assignment set` have
-automated tests now.
+The list "Not yet tried against the real NTU COOL" of
+[0.3.0](https://github.com/PsychQuant/che-ntucool/releases/tag/v0.3.0) still
+holds, except that `module publish`, `quiz update-question` and `assignment set`
+have automated tests now.
 
 The plugin version that goes with these binaries is also **0.4.0**.
 
@@ -32,9 +34,12 @@ claude plugin update che-ntucool@che-ntucool
 If `claude plugin list` shows `che-ntucool@che-ntucool-mcp`, write
 `che-ntucool-mcp` for the marketplace in both lines. Then start a new Claude Code
 session. The CLI and the MCP server each download their new binary the first time
-they start.
+they start. When that fails, the old one keeps running, so ask it before you
+change a quiz: `che-ntucool --version` has to print `0.4.0` (0.3.0 does not know
+the option).
 
-**From 0.2.x**, follow "Upgrading" under 0.3.0.
+**From 0.2.x**, follow "Upgrading" of
+[0.3.0](https://github.com/PsychQuant/che-ntucool/releases/tag/v0.3.0).
 
 **Claude Desktop.** Install `che-ntucool-mcp-0.4.0.mcpb` from this release.
 
@@ -54,8 +59,8 @@ the old name, which GitHub does not redirect.
 
 - The release script takes the paths of the build machine out of both binaries
   before it signs them, and stops when one is left, when a binary needs another
-  macOS than 13.0, or when it needs a library that macOS does not bring. The
-  binaries of 0.3.0 hold such paths; they show the folders they were built in.
+  macOS than 13.0, or when it needs a library from outside macOS. The binaries of
+  0.3.0 hold such paths.
 - **The plugin's skill lets fewer commands run without asking.** It allowed
   every `che-ntucool` command, including those that write to a course or, with
   `enroll --append-csv`, to a local file. Now only these run without a prompt:
@@ -161,7 +166,7 @@ After an upgrade from 0.2.x the MCP tools have a new prefix,
 old one.
 
 The MCP binary keeps its name (`CheNtucoolMCP`), and so does the GitHub
-repository for now.
+repository for now (it was renamed after 0.3.0, see 0.4.0).
 
 ### Not yet tried against the real NTU COOL
 

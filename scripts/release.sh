@@ -5,7 +5,7 @@
 #      manifest version matches)
 #   2. Build universal (arm64 + x86_64) release binaries, and check that both
 #      report the version being released, hold no path of this machine
-#      (build-paths.sh), and need nothing but macOS 13
+#      (build-paths.sh), and need macOS 13 and no library from outside macOS
 #   3. Sign + notarize (gated — see below)
 #   4. Package .mcpb around the signed binary
 #   5. Create git tag on HEAD, push, create GitHub release, upload assets
@@ -151,15 +151,16 @@ ARCHS="$(lipo -archs "$BINARY_PATH")"
 BINARY_SIZE="$(ls -lh "$BINARY_PATH" | awk '{print $5}')"
 info "Universal binaries built: $BINARY_PATH ($BINARY_SIZE), $CLI_PATH ($(ls -lh "$CLI_PATH" | awk '{print $5}')), archs: $ARCHS"
 
-# What a user's Mac needs to start $1: the macOS that Package.swift promises, and
-# no library that macOS does not bring. The compiler can add one, such as
+# What a user's Mac needs to start $1: the macOS that Package.swift promises, in
+# both architectures, and no library from outside macOS (whether macOS 13 has it
+# already is not checked). The compiler can add one, such as
 # @rpath/libswiftCompatibilitySpan.dylib, which exists on the build machine only.
 MIN_MACOS="13.0"
 check_requirements() {
     local file="$1" commands minimum foreign
     commands="$(otool -arch all -l "$file")" || die "otool could not read $file"
-    minimum="$(awk '$1 == "minos" { print $2 }' <<< "$commands" | sort -u | xargs)"
-    [[ "$minimum" == "$MIN_MACOS" ]] || die "$file needs macOS '$minimum', not $MIN_MACOS"
+    minimum="$(awk '$1 == "minos" { print $2 }' <<< "$commands" | xargs)"
+    [[ "$minimum" == "$MIN_MACOS $MIN_MACOS" ]] || die "$file needs macOS '$minimum', not $MIN_MACOS in both architectures"
     foreign="$(awk '$1 == "cmd" { required = ($2 ~ /_DYLIB$/ && $2 !~ /WEAK|LC_ID/) }
         $1 == "name" && required && $2 !~ /^\/(usr\/lib|System)\// { print $2 }' <<< "$commands" | sort -u | xargs)"
     [[ -z "$foreign" ]] || die "$file cannot start without: $foreign"
@@ -170,14 +171,14 @@ for f in "$BINARY_PATH" "$CLI_PATH"; do
     "$(dirname "$0")/build-paths.sh" check "$f"
     check_requirements "$f"
 done
-info "Both need macOS $MIN_MACOS and only libraries that come with it, and hold no path of this machine."
+info "Both need macOS $MIN_MACOS and no library from outside macOS, and hold no path of this machine."
 
 # Ask the binaries themselves, so that a version string nobody raised, or a stale
 # build, stops here and not in a published release. No stdin: a binary that reads
 # it would take the answer to the question below. No real home folder either.
 check_version() {
     local name="$1" got status=0
-    got="$(HOME="$DIST_DIR" "$DIST_DIR/$name" --version </dev/null)" || status=$?
+    got="$(HOME="$PWD/$DIST_DIR" CFFIXED_USER_HOME="$PWD/$DIST_DIR" "$DIST_DIR/$name" --version </dev/null)" || status=$?
     [[ $status -eq 0 ]] || die "$name --version failed (exit $status, output '$got')."
     [[ "$got" == "$VERSION_NO_V" ]] || die "$name reports '$got', releasing '$VERSION_NO_V'.
         Set the version in Sources/CheNtucoolCore/Version.swift."

@@ -14,6 +14,7 @@
 # CLI's stdout is data.
 
 # Called che-ntucool-mcp until December 2026; GitHub redirects the old name.
+# Never create a repository with that name: earlier launchers download from it.
 REPO="PsychQuant/che-ntucool"
 INSTALL_DIR="$HOME/bin"
 BINARY="$INSTALL_DIR/$BINARY_NAME"
