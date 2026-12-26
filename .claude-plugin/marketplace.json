@@ -9,7 +9,7 @@
   "plugins": [
     {
       "name": "che-ntucool",
-      "version": "0.3.1",
+      "version": "0.4.0",
       "description": "NTU COOL (Canvas LMS) — che-ntucool CLI (state, modules, quizzes from markdown, assignments, announcements, enrollment) plus the MCP server. No token needed: falls back to a logged-in Safari tab. Anything students can see is previewed and gated (COOL_ALLOW_PUBLISH=1 + confirmation).",
       "author": {
         "name": "Che Cheng"
