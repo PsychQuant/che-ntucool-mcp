@@ -20,8 +20,8 @@ import CryptoKit
 /// strictly stronger, because MCP elicitation lets the *server* put the
 /// confirmation in front of the human directly:
 ///
-///   Layer 1 — elicitation. `Server.requestElicitation` asks the user through
-///   the client's own dialog. The model never sees a chance to skip it, because
+///   Layer 1 — elicitation. The server asks the user through the client's own
+///   dialog. The model never sees a chance to skip it, because
 ///   it is not the model's decision to make; it cannot fabricate the answer
 ///   because the answer does not pass through it.
 ///

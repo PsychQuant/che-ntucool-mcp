@@ -14,17 +14,18 @@ final class FakeScriptRunner: ScriptRunner, @unchecked Sendable {
     init(tabTable: String) { self.tabTable = tabTable }
 
     func run(appleScript: String) throws -> String {
-        lock.lock(); defer { lock.unlock() }
-        scripts.append(appleScript)
-        if appleScript.contains("do JavaScript") {
-            let target = Self.target(of: appleScript)
-            let method = Self.method(of: appleScript)
-            guard let reply = responses["\(target.window)/\(target.tab)/\(method)"] else {
-                throw CanvasTransportError.safariScriptFailed("no canned reply for \(target) \(method)")
+        try lock.withLock {
+            scripts.append(appleScript)
+            if appleScript.contains("do JavaScript") {
+                let target = Self.target(of: appleScript)
+                let method = Self.method(of: appleScript)
+                guard let reply = responses["\(target.window)/\(target.tab)/\(method)"] else {
+                    throw CanvasTransportError.safariScriptFailed("no canned reply for \(target) \(method)")
+                }
+                return reply
             }
-            return reply
+            return tabTable
         }
-        return tabTable
     }
 
     var listCalls: Int { scripts.filter { !$0.contains("do JavaScript") }.count }

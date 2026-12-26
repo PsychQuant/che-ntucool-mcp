@@ -1,5 +1,5 @@
 import Foundation
-import MCP
+import CheMCPKit
 import CheNtucoolCore
 
 // Entry point. `--version` is answered before the server exists, so it touches
@@ -9,4 +9,4 @@ if let reply = LaunchOptions.reply(to: CommandLine.arguments) {
     exit(0)
 }
 let server = await NtucoolMCPServer()
-try await server.run()
+await server.run()

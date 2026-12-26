@@ -5,7 +5,7 @@
 #      manifest version matches)
 #   2. Build universal (arm64 + x86_64) release binaries, and check that both
 #      report the version being released, hold no path of this machine
-#      (build-paths.sh), and need macOS 13 and no library from outside macOS
+#      (build-paths.sh), and need macOS 15 and no library from outside macOS
 #   3. Sign + notarize (gated — see below)
 #   4. Package .mcpb around the signed binary
 #   5. Create git tag on HEAD, push, create GitHub release, upload assets
@@ -152,10 +152,10 @@ BINARY_SIZE="$(ls -lh "$BINARY_PATH" | awk '{print $5}')"
 info "Universal binaries built: $BINARY_PATH ($BINARY_SIZE), $CLI_PATH ($(ls -lh "$CLI_PATH" | awk '{print $5}')), archs: $ARCHS"
 
 # What a user's Mac needs to start $1: the macOS that Package.swift promises, in
-# both architectures, and no library from outside macOS (whether macOS 13 has it
+# both architectures, and no library from outside macOS (whether macOS 15 has it
 # already is not checked). The compiler can add one, such as
 # @rpath/libswiftCompatibilitySpan.dylib, which exists on the build machine only.
-MIN_MACOS="13.0"
+MIN_MACOS="15.0"
 check_requirements() {
     local file="$1" commands minimum foreign
     commands="$(otool -arch all -l "$file")" || die "otool could not read $file"

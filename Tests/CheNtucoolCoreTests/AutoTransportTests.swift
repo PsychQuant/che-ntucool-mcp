@@ -14,10 +14,11 @@ final class FakeTransport: CanvasTransport, @unchecked Sendable {
     }
 
     func send(method: String, path: String, query: [String: String], jsonBody: Data?) async throws -> CanvasResponse {
-        lock.lock(); defer { lock.unlock() }
-        calls.append((method, path))
-        precondition(!queue.isEmpty, "\(name): unexpected call \(method) \(path)")
-        return queue.removeFirst()
+        lock.withLock {
+            calls.append((method, path))
+            precondition(!queue.isEmpty, "\(name): unexpected call \(method) \(path)")
+            return queue.removeFirst()
+        }
     }
 }
 
@@ -27,7 +28,7 @@ final class AutoTransportTests: XCTestCase {
 
     func testMissingTokenGoesStraightToSafari() async throws {
         let safari = FakeTransport(name: "safari", responses: [ok(#"{"id":1,"name":"T"}"#), ok("[1]")])
-        var logged: [String] = []
+        nonisolated(unsafe) var logged: [String] = []  // the calls come one after another
         let auto = AutoTransport(
             tokenProvider: { nil },
             tokenTransportFactory: { _ in XCTFail("token transport must not be built"); return safari },
@@ -44,7 +45,7 @@ final class AutoTransportTests: XCTestCase {
 
     func testTokenThatWorksStaysOnToken() async throws {
         let token = FakeTransport(name: "token", responses: [ok("a"), ok("b")])
-        var safariBuilt = false
+        nonisolated(unsafe) var safariBuilt = false  // the calls come one after another
         let auto = AutoTransport(
             tokenProvider: { "tok" },
             tokenTransportFactory: { t in XCTAssertEqual(t, "tok"); return token },
@@ -60,7 +61,7 @@ final class AutoTransportTests: XCTestCase {
     func testTokenRejectedOnceSwitchesToSafariAndResends() async throws {
         let token = FakeTransport(name: "token", responses: [unauthorized])
         let safari = FakeTransport(name: "safari", responses: [ok(#"{"id":1,"name":"T"}"#), ok("from-safari"), ok("next")])
-        var logged: [String] = []
+        nonisolated(unsafe) var logged: [String] = []  // the calls come one after another
         let auto = AutoTransport(
             tokenProvider: { "stale" },
             tokenTransportFactory: { _ in token },
@@ -86,7 +87,7 @@ final class AutoTransportTests: XCTestCase {
     func testTokenProviderThrowingIsTreatedAsMissing() async throws {
         struct KeychainDown: Error {}
         let safari = FakeTransport(name: "safari", responses: [ok(#"{"id":1,"name":"T"}"#), ok()])
-        var logged: [String] = []
+        nonisolated(unsafe) var logged: [String] = []  // the calls come one after another
         let auto = AutoTransport(
             tokenProvider: { throw KeychainDown() },
             tokenTransportFactory: { _ in XCTFail("no token"); return safari },
