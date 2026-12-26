@@ -63,4 +63,4 @@ not use any other third-party service.
 ## Contact
 
 For questions about this privacy policy, please open an issue at:
-https://github.com/PsychQuant/che-ntucool-mcp/issues
+https://github.com/PsychQuant/che-ntucool/issues

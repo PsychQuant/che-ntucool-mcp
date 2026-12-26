@@ -2,6 +2,47 @@
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-26
+
+**Please update before you change a quiz question.** In 0.3.0,
+`che-ntucool quiz update-question` could replace another question than the one
+you named when the quiz had been reordered on COOL, and it set the question to
+0.2 points unless `--points-each` was given. If you used it, look at that quiz
+on COOL: the right question changed, and the points are what they were. The MCP
+server and Claude Desktop have no quiz commands and are not affected.
+
+**Writing has not been tried against the real NTU COOL**, neither with these
+fixes nor with the other commands and tools that write. The tests use stand-ins.
+Use each one first in a course without students, and look at the result in COOL.
+The list under 0.3.0, "Not yet tried against the real NTU COOL", still holds,
+except that `module publish`, `quiz update-question` and `assignment set` have
+automated tests now.
+
+The plugin version that goes with these binaries is also **0.4.0**.
+
+### Upgrading
+
+**From plugin 0.3.x.**
+
+```
+claude plugin marketplace update che-ntucool
+claude plugin update che-ntucool@che-ntucool
+```
+
+If `claude plugin list` shows `che-ntucool@che-ntucool-mcp`, write
+`che-ntucool-mcp` for the marketplace in both lines. Then start a new Claude Code
+session. The CLI and the MCP server each download their new binary the first time
+they start.
+
+**From 0.2.x**, follow "Upgrading" under 0.3.0.
+
+**Claude Desktop.** Install `che-ntucool-mcp-0.4.0.mcpb` from this release.
+
+**The GitHub repository is now `PsychQuant/che-ntucool`** (it was
+`che-ntucool-mcp`). A marketplace that was added under the old name keeps
+working: GitHub redirects it. The exception is a link to a single issue under
+the old name, which GitHub does not redirect.
+
 ### Added
 
 - `che-ntucool --version` and `CheNtucoolMCP --version` print the version and
@@ -11,6 +52,10 @@
 
 ### Changed
 
+- The release script takes the paths of the build machine out of both binaries
+  before it signs them, and stops when one is left, when a binary needs another
+  macOS than 13.0, or when it needs a library that macOS does not bring. The
+  binaries of 0.3.0 hold such paths; they show the folders they were built in.
 - **The plugin's skill lets fewer commands run without asking.** It allowed
   every `che-ntucool` command, including those that write to a course or, with
   `enroll --append-csv`, to a local file. Now only these run without a prompt:
@@ -54,7 +99,7 @@
 ## [0.3.0] - 2026-12-25
 
 The plugin is now **che-ntucool**: a command-line client alongside the MCP
-server, over one shared Canvas library (PsychQuant/che-ntucool-mcp#1).
+server, over one shared Canvas library (PsychQuant/che-ntucool#1).
 
 This release publishes the binaries. Plugin version 0.3.0 has been in the
 marketplace since 2026-10-18, but without them: its `che-ntucool` command could
@@ -74,7 +119,7 @@ does not update in place. Remove the old one first, then install the new one:
 ```
 claude plugin uninstall che-ntucool-mcp@che-ntucool-mcp
 claude plugin marketplace remove che-ntucool-mcp
-claude plugin marketplace add PsychQuant/che-ntucool-mcp
+claude plugin marketplace add PsychQuant/che-ntucool
 claude plugin install che-ntucool@che-ntucool
 ```
 

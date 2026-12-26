@@ -81,7 +81,7 @@ uses Safari instead.
 ### As a Claude Code plugin (recommended)
 
 ```
-claude plugin marketplace add PsychQuant/che-ntucool-mcp
+claude plugin marketplace add PsychQuant/che-ntucool
 claude plugin install che-ntucool@che-ntucool
 ```
 
@@ -191,7 +191,9 @@ Release binaries are signed with a Developer ID Application certificate and nota
 
    This publishes the release: it builds both binaries, signs and notarizes them,
    packages the `.mcpb`, pushes the tag, creates the GitHub release and uploads
-   everything. Do not run `gh release create` yourself.
+   everything. Do not run `gh release create` yourself. It stops before signing
+   when a binary still holds a path of this machine, needs another macOS than
+   13.0, or needs a library that macOS does not bring.
 3. Check that the release has `CheNtucoolMCP`, `che-ntucool`, and a `.sha256` for
    each. The plugin's launchers refuse to install a binary without one.
 4. Only now raise the plugin: `version` and `binary_version` in

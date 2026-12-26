@@ -7,7 +7,7 @@ import Foundation
 //
 //   * `TokenTransport`  — bearer Personal Access Token over URLSession. NTU
 //     COOL's manually issued tokens expire after roughly an hour (see
-//     PsychQuant/che-ntucool-mcp#1), so on its own this is a daily 401.
+//     PsychQuant/che-ntucool#1), so on its own this is a daily 401.
 //   * `SafariSessionTransport` — same-origin XMLHttpRequest executed inside an
 //     already-logged-in Safari tab via AppleScript, riding the session cookie.
 //

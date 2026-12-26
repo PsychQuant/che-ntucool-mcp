@@ -13,9 +13,8 @@
 # INSTALLED_VERSION (empty: not known). Progress goes to stderr only — the
 # CLI's stdout is data.
 
-# REPO stays on the current name: GitHub redirects old → new after a repo
-# rename, never new → old, so this works before and after `gh repo rename`.
-REPO="PsychQuant/che-ntucool-mcp"
+# Called che-ntucool-mcp until December 2026; GitHub redirects the old name.
+REPO="PsychQuant/che-ntucool"
 INSTALL_DIR="$HOME/bin"
 BINARY="$INSTALL_DIR/$BINARY_NAME"
 VERSION_FILE="$INSTALL_DIR/.${BINARY_NAME}.version"
