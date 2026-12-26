@@ -10,7 +10,7 @@
   },
   "description": "NTU COOL (Canvas LMS) MCP — read courses/assignments/submissions/announcements/files, plus human-confirmed grade and announcement writes",
   "display_name": "NTU COOL",
-  "homepage": "https://github.com/PsychQuant/che-ntucool-mcp",
+  "homepage": "https://github.com/PsychQuant/che-ntucool",
   "keywords": [
     "ntu-cool",
     "canvas-lms",
@@ -24,11 +24,11 @@
   "manifest_version": "0.3",
   "name": "che-ntucool-mcp",
   "privacy_policies": [
-    "https://github.com/PsychQuant/che-ntucool-mcp/blob/main/mcpb/PRIVACY.md"
+    "https://github.com/PsychQuant/che-ntucool/blob/main/mcpb/PRIVACY.md"
   ],
   "repository": {
     "type": "git",
-    "url": "https://github.com/PsychQuant/che-ntucool-mcp.git"
+    "url": "https://github.com/PsychQuant/che-ntucool.git"
   },
   "server": {
     "entry_point": "server/CheNtucoolMCP",
@@ -39,7 +39,7 @@
     },
     "type": "binary"
   },
-  "support": "https://github.com/PsychQuant/che-ntucool-mcp/issues",
+  "support": "https://github.com/PsychQuant/che-ntucool/issues",
   "tools": [
     {
       "description": "List courses the token owner is enrolled in or teaching",
@@ -82,5 +82,5 @@
       "name": "post_announcement"
     }
   ],
-  "version": "0.3.0"
+  "version": "0.4.0"
 }

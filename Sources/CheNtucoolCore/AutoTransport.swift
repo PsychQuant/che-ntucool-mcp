@@ -7,7 +7,7 @@ import Foundation
 /// window, no Automation permission and no JavaScript-from-Apple-Events
 /// setting, so when a fresh token exists it is the quieter path. Why fall
 /// back at all: NTU COOL's manually issued tokens expire after roughly an
-/// hour (PsychQuant/che-ntucool-mcp#1), so a token-only client fails daily.
+/// hour (PsychQuant/che-ntucool#1), so a token-only client fails daily.
 ///
 /// The decision is made on the first request and the 401 fallback replays
 /// that request on Safari, so callers never see the switch except as a

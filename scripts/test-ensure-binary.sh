@@ -72,7 +72,7 @@ emit() { if [[ -n "$out" ]]; then cat > "$out"; else cat; fi; }
 http_error() { $fail_on_http_error && exit 22; printf '%s' "$1" | emit; exit 0; }
 release() {
     if [[ -n "${FAKE_NO_ASSET:-}" ]]; then echo '{"assets":[]}' | emit; return; fi
-    printf '{"assets":[{"browser_download_url": "https://github.com/PsychQuant/che-ntucool-mcp/releases/download/v%s/%s"}]}\n' \
+    printf '{"assets":[{"browser_download_url": "https://github.com/PsychQuant/che-ntucool/releases/download/v%s/%s"}]}\n' \
         "$1" "$FAKE_ASSET" | emit
 }
 case "$url" in
@@ -178,7 +178,7 @@ expect_installed() {
     else
         fail "$name" "rc=$RC out=$(echo "$OUT" | tr '\n' '|')"
     fi
-    if ! grep -qx "https://github.com/PsychQuant/che-ntucool-mcp/releases/download/v$VERSION/$asset.sha256" "$WORK/curl.log"; then
+    if ! grep -qx "https://github.com/PsychQuant/che-ntucool/releases/download/v$VERSION/$asset.sha256" "$WORK/curl.log"; then
         fail "$name: fetched <asset>.sha256" "$(tr '\n' ' ' < "$WORK/curl.log")"
     fi
 }

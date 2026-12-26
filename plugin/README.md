@@ -7,7 +7,7 @@ for reads plus human-confirmed grade and announcement writes.
 ## Install
 
 ```
-claude plugin marketplace add PsychQuant/che-ntucool-mcp
+claude plugin marketplace add PsychQuant/che-ntucool
 claude plugin install che-ntucool@che-ntucool
 ```
 
