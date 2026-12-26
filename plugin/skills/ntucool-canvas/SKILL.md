@@ -65,7 +65,7 @@ Course settings come from `--config`, `$CHE_NTUCOOL_CONFIG`, or `./ntucool.json`
   "modules": { "W01": 1001, "W02": 1002 },
   "timezone": "+08:00",
   "expected_user_id": 67890,
-  "quiz_option_sets": { "nine": ["①【未引用文獻】…", "…"] }
+  "quiz_option_sets": { "nine": ["①【紅色】…", "…"] }
 }
 ```
 

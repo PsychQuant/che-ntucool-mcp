@@ -80,16 +80,16 @@ final class QuizMarkdownTests: XCTestCase {
 
     ## 給學生的說明（可直接貼進 NTU COOL）
 
-    - 十二題，每題 0.2 分。
-    - **只考當週**。
+    - 兩題，每題 1 分。
+    - **可以看書**。
 
     ---
 
     ## 題目
 
-    **1.** 對一群高齡男性的追蹤顯示，嗅覺退化會引發巴金森氏症。Ross et al. (2008) 追蹤 2,267 位。
+    **1.** 月球上的紙飛機都往左轉，所以紙飛機怕冷（Example et al., 1901）。
 
-    > Ross, G. W. (2008). Association of olfactory dysfunction. *Annals of Neurology, 63*(2), 167–173. <!-- note -->
+    > Example, A. B. (1901). Paper planes on the moon. *Journal of Made-Up Examples, 12*(3), 45–67. <!-- note -->
 
     **2.** 第二題題幹 *p* = .01。
 
@@ -99,21 +99,21 @@ final class QuizMarkdownTests: XCTestCase {
 
     | 題 | 答案 | 對應 | 考點 | 講解 |
     |---|---|---|---|---|
-    | 1 | **⑤** | deck 55 | x | y |
-    | 2 | **④、⑦** | deck 37 | x | y |
+    | 1 | **⑤** | page 1 | x | y |
+    | 2 | **④、⑦** | page 2 | x | y |
     """
 
-    static let nine = ["①【未引用文獻】a", "②【幻覺文獻】b", "③【引文錯誤】c", "④【實務顯著性】d",
-                       "⑤【內在效度】e", "⑥【構念效度】f", "⑦【外在效度】g", "⑧【忽略爭議】h", "⑨【無上述問題】i"]
+    static let nine = ["①【紅色】a", "②【橙色】b", "③【黃色】c", "④【綠色】d",
+                       "⑤【藍色】e", "⑥【靛色】f", "⑦【紫色】g", "⑧【灰色】h", "⑨【白色】i"]
 
     func testParsesQuestionsReferencesAndAnswers() throws {
         let quiz = try QuizMarkdown.parse(Self.sample)
         XCTAssertEqual(quiz.questions.map(\.number), [1, 2])
-        XCTAssertTrue(quiz.questions[0].html.hasPrefix("<p>對一群高齡男性"))
-        XCTAssertTrue(quiz.questions[0].html.contains("<em>Annals of Neurology, 63</em>"))
+        XCTAssertTrue(quiz.questions[0].html.hasPrefix("<p>月球上的紙飛機"))
+        XCTAssertTrue(quiz.questions[0].html.contains("<em>Journal of Made-Up Examples, 12</em>"))
         XCTAssertFalse(quiz.questions[0].html.contains("note"), "HTML comments are stripped from references")
         XCTAssertEqual(quiz.questions[1].answer, "④、⑦")
-        XCTAssertTrue(quiz.descriptionHTML.contains("<li><strong>只考當週</strong>。</li>"))
+        XCTAssertTrue(quiz.descriptionHTML.contains("<li><strong>可以看書</strong>。</li>"))
     }
 
     func testAnswerWeightsForCircledNumberSets() throws {
@@ -123,7 +123,7 @@ final class QuizMarkdownTests: XCTestCase {
     }
 
     func testAnswerWeightsForWholeOptionText() throws {
-        let weights = try QuizMarkdown.answerWeights(answer: "相關當因果", options: ["幻覺文獻", "相關當因果"])
+        let weights = try QuizMarkdown.answerWeights(answer: "藍色", options: ["紅色", "藍色"])
         XCTAssertEqual(weights.map(\.weight), [0, 100])
     }
 
@@ -132,7 +132,7 @@ final class QuizMarkdownTests: XCTestCase {
     }
 
     func testMissingAnswerRowIsAnError() {
-        let broken = Self.sample.replacingOccurrences(of: "| 2 | **④、⑦** | deck 37 | x | y |", with: "")
+        let broken = Self.sample.replacingOccurrences(of: "| 2 | **④、⑦** | page 2 | x | y |", with: "")
         XCTAssertThrowsError(try QuizMarkdown.parse(broken))
     }
 }

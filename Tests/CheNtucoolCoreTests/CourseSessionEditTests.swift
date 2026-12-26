@@ -269,7 +269,7 @@ final class CourseSessionEditTests: XCTestCase {
         XCTAssertTrue(preview.contains("第 1 題（答案 ⑤"))
         XCTAssertTrue(preview.contains("換掉 id 51「第 1 題」（位置 1）"), "the preview says which question goes")
         XCTAssertTrue(preview.contains("原本：<p>原本的題幹 51</p>"), "the preview shows the old text")
-        XCTAssertTrue(preview.contains("嗅覺退化"), "the preview shows the new text")
+        XCTAssertTrue(preview.contains("紙飛機"), "the preview shows the new text")
         XCTAssertFalse(preview.contains("answer_weight"), "the question as text, not the request body")
 
         await assertRefusalSendsNothing(transport(quiz, published: true, questions: questions), "question 1") {
