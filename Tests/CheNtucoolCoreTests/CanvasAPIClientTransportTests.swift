@@ -9,12 +9,13 @@ final class RoutingTransport: CanvasTransport, @unchecked Sendable {
     private let lock = NSLock()
 
     func send(method: String, path: String, query: [String: String], jsonBody: Data?) async throws -> CanvasResponse {
-        lock.lock(); defer { lock.unlock() }
-        calls.append((method, path, query, jsonBody))
-        guard let r = routes[path] else {
-            return CanvasResponse(status: 404, body: Data("{\"errors\":[{\"message\":\"not found\"}]}".utf8), link: nil)
+        lock.withLock {
+            calls.append((method, path, query, jsonBody))
+            guard let r = routes[path] else {
+                return CanvasResponse(status: 404, body: Data("{\"errors\":[{\"message\":\"not found\"}]}".utf8), link: nil)
+            }
+            return r
         }
-        return r
     }
 }
 

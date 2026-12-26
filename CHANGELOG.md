@@ -2,6 +2,17 @@
 
 ## [Unreleased]
 
+### Added
+
+- MCP 2026-07-28, next to the older versions.
+
+### Changed
+
+- **macOS 15 is required**, because swift-sdk 1.0 needs it. 0.4.0 is the last version for macOS 13 and 14.
+- An idle server no longer wakes up. It used to look for input every 10 ms, once for each open client session.
+- swift-sdk 1.x through [che-mcp-kit-swift](https://github.com/PsychQuant/che-mcp-kit-swift), and Swift 6 language mode. Building needs Swift 6.2.3.
+- The confirmation before a write works with MCP 2026-07-28 as well, where the client asks the user and sends the call again. One answer allows one write.
+
 ## [0.4.0] - 2026-12-26
 
 **Please update before you change a quiz question.** In 0.3.0,

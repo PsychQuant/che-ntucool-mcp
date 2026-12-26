@@ -1,16 +1,16 @@
-// swift-tools-version: 5.9
+// swift-tools-version: 6.0
 import PackageDescription
 
 let package = Package(
     name: "CheNtucoolMCP",
-    platforms: [.macOS(.v13)],
+    platforms: [.macOS(.v15)],
     products: [
         .library(name: "CheNtucoolCore", targets: ["CheNtucoolCore"]),
         .executable(name: "CheNtucoolMCP", targets: ["CheNtucoolMCP"]),
         .executable(name: "che-ntucool", targets: ["che-ntucool"]),
     ],
     dependencies: [
-        .package(url: "https://github.com/modelcontextprotocol/swift-sdk.git", from: "0.12.0"),
+        .package(url: "https://github.com/PsychQuant/che-mcp-kit-swift.git", .upToNextMinor(from: "0.3.0")),
         .package(url: "https://github.com/apple/swift-argument-parser.git", from: "1.3.0"),
     ],
     targets: [
@@ -24,7 +24,7 @@ let package = Package(
             name: "CheNtucoolMCP",
             dependencies: [
                 "CheNtucoolCore",
-                .product(name: "MCP", package: "swift-sdk"),
+                .product(name: "CheMCPKit", package: "che-mcp-kit-swift"),
             ],
             // Entitlements.plist is consumed by scripts/sign-and-notarize.sh at
             // release time, not compiled — exclude it so SwiftPM doesn't warn
@@ -53,7 +53,7 @@ let package = Package(
             dependencies: [
                 "CheNtucoolMCP",
                 "CheNtucoolCore",
-                .product(name: "MCP", package: "swift-sdk"),
+                .product(name: "CheMCPKit", package: "che-mcp-kit-swift"),
             ]
         ),
     ]

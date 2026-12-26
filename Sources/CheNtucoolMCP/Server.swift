@@ -1,5 +1,5 @@
 import Foundation
-import MCP
+import CheMCPKit
 import CheNtucoolCore
 
 /// NTU COOL (Canvas LMS) MCP Server — queries and human-confirmed writes against
@@ -7,29 +7,12 @@ import CheNtucoolCore
 /// deployed at `cool.ntu.edu.tw`. See PsychQuant/ntu-claude-plugins#17 for the
 /// verification that established this is safe/possible, and #18 for the tracking
 /// issue this project implements.
-class NtucoolMCPServer {
+final class NtucoolMCPServer: Sendable {
     let server: Server
-    private let transport: StdioTransport
-
-    /// Keychain account used to look up the Personal Access Token. Overridable via
-    /// `NTUCOOL_ACCOUNT` so this repo doesn't hardcode any one person's login id.
-    private let keychainAccount: String
 
     /// Holds preview→write confirmation tokens. See WriteGate.swift for why the
-    /// token exists alongside the elicitation dialog rather than instead of it.
+    /// token exists alongside the confirmation dialog rather than instead of it.
     private let writeGate = WriteGate()
-
-    /// Whether the connected client told us, at initialize time, that it can
-    /// show an elicitation dialog.
-    ///
-    /// Captured here rather than read off the SDK because `Server` keeps its
-    /// copy private AND only enforces it under `Configuration.strict` — so
-    /// relying on the SDK's own `validateClientCapability` would make this
-    /// server's central safety property depend on a global mode flag that is
-    /// off by default and could be flipped later for an unrelated compatibility
-    /// reason. That is the shape of a guard that silently stops guarding. This
-    /// server owns the check instead.
-    private var clientSupportsFormElicitation = false
 
     private static let serverInstructions = """
     # che-ntucool — NTU COOL (Canvas LMS) query server
@@ -82,37 +65,25 @@ class NtucoolMCPServer {
     this write; carry that outcome back to them plainly.
     """
 
-    init() async {
-        self.keychainAccount = ProcessInfo.processInfo.environment["NTUCOOL_ACCOUNT"] ?? "default"
-        self.transportLadder = Self.makeTransport(keychainAccount: keychainAccount)
+    /// - Parameter transport: how Canvas is reached. Tests give their own.
+    init(transport: (any CanvasTransport)? = nil) async {
+        let account = ProcessInfo.processInfo.environment["NTUCOOL_ACCOUNT"] ?? "default"
+        self.transportLadder = transport ?? Self.makeTransport(keychainAccount: account)
         self.server = Server(
             name: "che-ntucool-mcp",
             version: CheNtucoolVersion.current,
             instructions: Self.serverInstructions,
             capabilities: .init(tools: .init()),
-            // Strict mode is correct on its own terms (the spec requires clients
-            // to initialize before anything else), and it also re-arms the SDK's
-            // own capability validation. It is belt to the braces in
-            // `confirmWithUser` — not a substitute for it.
+            // The spec requires clients of the older protocol versions to initialize
+            // before anything else. The write gate does not depend on this.
             configuration: .strict
         )
-        self.transport = StdioTransport()
         await registerToolHandlers()
     }
 
-    func run() async throws {
-        try await server.start(transport: transport) { [weak self] _, capabilities in
-            // The only moment the client states what it can do. Recorded so the
-            // write gate can refuse up front instead of sending an
-            // `elicitation/create` into a client that will never answer it —
-            // which would hang the tool call rather than fail it.
-            await self?.recordClientCapabilities(capabilities)
-        }
-        await server.waitUntilCompleted()
-    }
-
-    private func recordClientCapabilities(_ capabilities: Client.Capabilities) {
-        clientSupportsFormElicitation = capabilities.elicitation?.form != nil
+    /// Serves standard input and output until the input ends, and then ends the process.
+    func run() async -> Never {
+        await StdioServer.run(server)
     }
 
     // MARK: - Client construction
@@ -154,14 +125,14 @@ class NtucoolMCPServer {
 
     private func registerToolHandlers() async {
         let tools = allTools
-        await server.withMethodHandler(ListTools.self) { [tools] _ in
+        await server.setHandler(for: ListTools.self) { [tools] _, _ in
             ListTools.Result(tools: tools)
         }
-        await server.withMethodHandler(CallTool.self) { [weak self] params in
+        await server.setHandler(for: CallTool.self) { [weak self] params, context in
             guard let self = self else {
                 return CallTool.Result(content: [.text("Server unavailable")], isError: true)
             }
-            return await self.handleToolCall(params)
+            return await self.handleToolCall(params, capabilities: context.clientCapabilities)
         }
     }
 
@@ -357,11 +328,23 @@ class NtucoolMCPServer {
 
     // MARK: - Tool dispatch
 
-    private func handleToolCall(_ params: CallTool.Parameters) async -> CallTool.Result {
-        let args = params.arguments ?? [:]
+    private func handleToolCall(
+        _ params: CallTool.Parameters, capabilities: Client.Capabilities?
+    ) async -> CallTool.Result {
         do {
-            let text = try await executeTool(name: params.name, args: args)
+            let text = try await executeTool(params, capabilities: capabilities)
             return CallTool.Result(content: [.text(text)])
+        } catch let question as ConfirmationNeeded {
+            return .inputRequired(.requests(
+                [Self.confirmationKey: .elicitation(
+                    message: question.preview,
+                    requestedSchema: Elicitation.RequestedSchema(
+                        title: "Confirm NTU COOL write",
+                        description: "This writes to a live course and notifies students."
+                    )
+                )],
+                requestState: question.state
+            ))
         } catch {
             return CallTool.Result(
                 content: [.text("Error: \(error.localizedDescription)")],
@@ -377,7 +360,10 @@ class NtucoolMCPServer {
         return courseId
     }
 
-    private func executeTool(name: String, args: [String: Value]) async throws -> String {
+    private func executeTool(
+        _ params: CallTool.Parameters, capabilities: Client.Capabilities?
+    ) async throws -> String {
+        let name = params.name, args = params.arguments ?? [:]
         // Writes are gated BEFORE anything else happens — including before the
         // keychain is read. Two reasons. A bad token is a cheaper and more
         // informative failure than a missing credential, so it should not be
@@ -387,9 +373,9 @@ class NtucoolMCPServer {
         // answer rather than a claim resting on reading the code.
         switch name {
         case "post_grades":
-            return try await postGrades(args: args)
+            return try await postGrades(params, capabilities: capabilities)
         case "post_announcement":
-            return try await postAnnouncement(args: args)
+            return try await postAnnouncement(params, capabilities: capabilities)
         default:
             break
         }
@@ -519,50 +505,59 @@ class NtucoolMCPServer {
 
     // MARK: - The confirmation gate
     //
-    // Layer 1 of the gate. Every write funnels through here, and it is the only
-    // place `requestElicitation` is called, so there is no second path to the
-    // API that skips the human.
+    // Every write funnels through `requireConfirmation`, and it is the only place
+    // that lets one pass, so there is no second path to the API that skips the human.
+    //
+    // A write takes two rounds of the same tool call. In the first one this server
+    // answers that it needs input, with the text to show. The client asks the user
+    // and sends the call again with the answer. With a client of an older protocol
+    // version the SDK sends `elicitation/create` itself and starts the second round.
     //
     // Fail-closed in every direction:
-    //   - client does not support elicitation → `requestElicitation` throws
-    //     (`validateClientCapability`) → we do not write
+    //   - client cannot show a dialog       → refused before anything is asked
     //   - user declines or cancels          → we do not write
-    //   - transport error / timeout         → throws → we do not write
+    //   - the answer is missing or unknown  → we do not write
+    //   - the second round comes twice      → the second one is refused, below
     //
     // The one thing this cannot defend against is a user who has configured an
     // `Elicitation` hook in Claude Code to auto-answer. That is a deliberate,
     // user-owned decision made outside this server, which is a different thing
     // from the model deciding to skip a step on its own — but it is a real hole
     // and worth knowing about rather than assuming the dialog is inviolable.
-    private func confirmWithUser(_ renderedConfirmation: String) async throws {
-        // Refuse BEFORE sending, not after waiting. A client that never declared
-        // elicitation may simply drop an unknown request on the floor, and
-        // `requestElicitation` would then wait for a reply that is never coming —
-        // turning a write that should have failed in milliseconds into a wedged
-        // tool call. Refusing here converts that hang into a stated refusal.
-        guard clientSupportsFormElicitation else {
+
+    private static let confirmationKey = "confirm"
+
+    /// The user has to be asked before the write can go on.
+    private struct ConfirmationNeeded: Error {
+        /// What the token was issued against, so the dialog cannot show something
+        /// the preview did not.
+        let preview: String
+        let state: String
+    }
+
+    /// Returns only when the user has agreed to this very payload.
+    private func requireConfirmation(
+        of payload: WritePayload, token: String, in params: CallTool.Parameters, capabilities: Client.Capabilities?
+    ) async throws {
+        if let state = params.requestState {
+            // The SDK seals the state, but a client can send a sealed state again until
+            // it expires. A token of the gate works once, so one answer is one write.
+            _ = try await writeGate.consume(token: state, payload: payload)
+            switch params.inputResponses?[Self.confirmationKey]?.elicitation?.action {
+            case .accept?: return
+            case .decline?: throw WriteGateError.declined("declined")
+            case .cancel?: throw WriteGateError.declined("cancelled")
+            default: throw WriteGateError.declined("did not answer")
+            }
+        }
+
+        // The token must exist, be unexpired, and be bound to THIS payload.
+        let preview = try await writeGate.consume(token: token, payload: payload)
+        // A client that declares elicitation without a mode can show a form.
+        guard let elicitation = capabilities?.elicitation, elicitation.form != nil || elicitation.url == nil else {
             throw WriteGateError.confirmationUnavailable
         }
-
-        let result = try await server.requestElicitation(
-            message: renderedConfirmation,
-            requestedSchema: Elicitation.RequestSchema(
-                title: "Confirm NTU COOL write",
-                description: "This writes to a live course and notifies students.",
-                properties: [:],
-                required: []
-            ),
-            mode: .form
-        )
-
-        switch result.action {
-        case .accept:
-            return
-        case .decline:
-            throw WriteGateError.declined("declined")
-        case .cancel:
-            throw WriteGateError.declined("cancelled")
-        }
+        throw ConfirmationNeeded(preview: preview, state: await writeGate.issue(for: payload, preview: preview))
     }
 
     // MARK: - Grades
@@ -669,7 +664,10 @@ class NtucoolMCPServer {
             """
     }
 
-    private func postGrades(args: [String: Value]) async throws -> String {
+    private func postGrades(
+        _ params: CallTool.Parameters, capabilities: Client.Capabilities?
+    ) async throws -> String {
+        let args = params.arguments ?? [:]
         let courseId = try requireInt(args, "course_id")
         let assignmentId = try requireInt(args, "assignment_id")
         let entries = try parseGradeEntries(args)
@@ -679,12 +677,7 @@ class NtucoolMCPServer {
             courseId: courseId, assignmentId: assignmentId, entries: entries
         )
 
-        // Layer 2: token must exist, be unexpired, and be bound to THIS payload.
-        let approvedPreview = try await writeGate.consume(token: token, payload: payload)
-
-        // Layer 1: the user confirms the very text the token was issued against,
-        // so the dialog cannot show something the preview did not.
-        try await confirmWithUser(approvedPreview)
+        try await requireConfirmation(of: payload, token: token, in: params, capabilities: capabilities)
 
         // Only now is a credential needed. Everything above can refuse without one.
         let client = try makeClient()
@@ -788,7 +781,10 @@ class NtucoolMCPServer {
             """
     }
 
-    private func postAnnouncement(args: [String: Value]) async throws -> String {
+    private func postAnnouncement(
+        _ params: CallTool.Parameters, capabilities: Client.Capabilities?
+    ) async throws -> String {
+        let args = params.arguments ?? [:]
         let courseId = try requireInt(args, "course_id")
         let title = try requireString(args, "title")
         let message = try requireString(args, "message")
@@ -796,8 +792,7 @@ class NtucoolMCPServer {
 
         let payload = WritePayload.announcement(courseId: courseId, title: title, message: message)
 
-        let approvedPreview = try await writeGate.consume(token: token, payload: payload)
-        try await confirmWithUser(approvedPreview)
+        try await requireConfirmation(of: payload, token: token, in: params, capabilities: capabilities)
 
         // Only now is a credential needed. Everything above can refuse without one.
         let client = try makeClient()

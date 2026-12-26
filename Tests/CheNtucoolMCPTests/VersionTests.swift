@@ -7,7 +7,7 @@ final class LaunchOptionsTests: XCTestCase {
     /// is started, and no credential is read before a tool is called.
     func testTheServerTellsItsClientTheSameVersion() async {
         let mcp = await NtucoolMCPServer()
-        XCTAssertEqual(mcp.server.version, CheNtucoolVersion.current)
+        XCTAssertEqual(mcp.server.info.version, CheNtucoolVersion.current)
     }
 
     func testVersionIsAnsweredWithoutStartingTheServer() {

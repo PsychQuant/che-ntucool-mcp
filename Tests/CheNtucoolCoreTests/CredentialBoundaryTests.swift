@@ -15,7 +15,7 @@ final class CredentialBoundaryTests: XCTestCase {
     }
 
     func testForeignHostAbsoluteURLIsRefusedBeforeAnyRequest() async {
-        var sent = false
+        nonisolated(unsafe) var sent = false  // the calls come one after another
         StubURLProtocol.handler = { _ in sent = true; return (200, [:], Data()) }
         let t = TokenTransport(token: "secret", baseURL: base, session: stubbedSession())
         do {
@@ -109,7 +109,7 @@ final class AutoTransportIdentityTests: XCTestCase {
 
     func testSafariIdentityIsLoggedOnceAndMatchingIDProceeds() async throws {
         let safari = FakeTransport(name: "safari", responses: [ok(#"{"id":42,"name":"鄭澈"}"#), ok("[1]"), ok("[2]")])
-        var logged: [String] = []
+        nonisolated(unsafe) var logged: [String] = []  // the calls come one after another
         let auto = AutoTransport(
             tokenProvider: { nil },
             safariFactory: { safari },
