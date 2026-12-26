@@ -6,11 +6,12 @@
 
 **Please update before you change a quiz question.** In 0.3.0,
 `che-ntucool quiz update-question` could replace another question than the one
-you named when the quiz had been reordered on COOL, and it set the question to
-0.2 points unless `--points-each` was given. If you used it, open that quiz on
-COOL and check two things: that the question you named is the one that changed,
-and that its points are what they should be. The MCP server and Claude Desktop
-have no quiz commands and are not affected.
+you named, for example when the quiz had been reordered on COOL or had a text
+block in front. It also gave that question the name of the one you named, and it
+set the question to 0.2 points unless `--points-each` was given. If you used it,
+open that quiz on COOL and check that no question is missing, that no two
+questions have the same name (`第 N 題`), and that the points are right. The MCP
+server and Claude Desktop have no quiz commands and are not affected.
 
 **Writing has not been tried against the real NTU COOL**, neither with these
 fixes nor with the other commands and tools that write. The tests use stand-ins.
@@ -34,9 +35,11 @@ claude plugin update che-ntucool@che-ntucool
 If `claude plugin list` shows `che-ntucool@che-ntucool-mcp`, write
 `che-ntucool-mcp` for the marketplace in both lines. Then start a new Claude Code
 session. The CLI and the MCP server each download their new binary the first time
-they start. When that fails, the old one keeps running, so ask it before you
-change a quiz: `che-ntucool --version` has to print `0.4.0` (0.3.0 does not know
-the option).
+they start. When that fails, the old one keeps running, so before you change a
+quiz, let Claude Code run `che-ntucool --version`. It has to print `0.4.0`; 0.3.0
+does not know the option. If it does not, do not use `quiz update-question` yet:
+the plugin tries again an hour later, or at the next start after you delete
+`~/bin/.che-ntucool.attempt`.
 
 **From 0.2.x**, follow "Upgrading" of
 [0.3.0](https://github.com/PsychQuant/che-ntucool/releases/tag/v0.3.0).
@@ -44,9 +47,9 @@ the option).
 **Claude Desktop.** Install `che-ntucool-mcp-0.4.0.mcpb` from this release.
 
 **The GitHub repository is now `PsychQuant/che-ntucool`** (it was
-`che-ntucool-mcp`). A marketplace that was added under the old name keeps
-working: GitHub redirects it. The exception is a link to a single issue under
-the old name, which GitHub does not redirect.
+`che-ntucool-mcp`). GitHub redirects the old addresses, so a marketplace that was
+added under the old name keeps working. Only links to a single issue are not
+redirected.
 
 ### Added
 
@@ -70,8 +73,8 @@ the old name, which GitHub does not redirect.
 
 ### Fixed
 
-- **`quiz update-question` could overwrite another question** when the quiz had
-  been reordered on COOL. It took the first question that had either the number
+- **`quiz update-question` could overwrite another question**, for example when
+  the quiz had been reordered on COOL. It took the first question that had either the number
   as its position or `第 N 題` as its name. Now it goes by the name, and stops,
   writing nothing, when another question is at that position, when two questions
   have the name, or when only the position matches. The name of a question
